@@ -16,8 +16,8 @@ Usage: cra-copilot [dir] [options]
 
 Options:
   --out <dir>        Output directory (default: cra-report)
-  --fail-on <level>  Exit 1 if a finding at this severity or above is not ruled
-                     unreachable, or any finding is actively exploited (KEV):
+  --fail-on <level>  Exit 1 if any finding is at this severity or above, or is
+                     actively exploited (KEV):
                      none | low | moderate | high | critical (default: none)
   --ai / --no-ai     Force Claude reachability triage on or off. Default: on when
                      ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN is set.

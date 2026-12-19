@@ -117,7 +117,8 @@ test("shouldFail respects threshold, reachability, and KEV", () => {
   assert.equal(shouldFail([f()], "none"), false);
   assert.equal(shouldFail([f()], "high"), true);
   assert.equal(shouldFail([f()], "critical"), false);
-  assert.equal(shouldFail([f({ verdict: "not_reachable" })], "high"), false);
+  // AI verdicts never loosen the gate (prompt-injection guard).
+  assert.equal(shouldFail([f({ verdict: "not_reachable" })], "high"), true);
   assert.equal(shouldFail([f({ severity: "LOW", kev: true })], "critical"), true);
 });
 
@@ -134,4 +135,16 @@ test("renderReport includes Article 14 section for KEV findings", () => {
   assert.match(md, /Article 14/);
   assert.match(md, /24 hours/);
   assert.match(md, /x \\\| y/);
+});
+
+test("renderReport keeps untrusted code and AI text from escaping markdown", () => {
+  const md = renderReport({
+    project: { name: "demo", version: "1.0.0" },
+    components: [],
+    findings: [{ ...finding, kev: false, url: "u", direct: true, verdict: "uncertain", reason: "<img src=x> [click](http://evil)", usages: [{ file: "a.js", line: 1, code: "x = `y` // ![p](http://evil)" }] }],
+    kevChecked: true, hasSecurityPolicy: true, aiUsed: true, toolVersion: "0.0.0",
+  });
+  assert.doesNotMatch(md, /<img/);
+  assert.doesNotMatch(md, /\[click\]\(/);
+  assert.match(md, /`` x = `y` \/\/ !\[p\]\(http:\/\/evil\) ``/);
 });

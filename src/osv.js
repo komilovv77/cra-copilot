@@ -59,7 +59,7 @@ function toFinding(component, vuln) {
     dev: component.dev,
     severity,
     fixed,
-    url: `https://osv.dev/vulnerability/${vuln.id}`,
+    url: `https://osv.dev/vulnerability/${encodeURIComponent(vuln.id)}`,
     kev: false,
   };
 }
@@ -75,11 +75,13 @@ export async function loadKev(fetchImpl = fetch) {
   }
 }
 
-// CI gate: fail on any KEV hit, or a finding at/above the threshold not ruled unreachable.
+// CI gate: fail on any KEV hit or any finding at/above the threshold.
+// AI verdicts are advisory only: scanned code may come from an untrusted PR and could
+// prompt-inject a "not_reachable" answer, so they must never loosen the gate.
 export function shouldFail(findings, failOn) {
   if (failOn === "none") return false;
   const min = SEVERITY_RANK[failOn.toUpperCase()];
-  return findings.some((f) => f.kev || (SEVERITY_RANK[f.severity] >= min && f.verdict !== "not_reachable"));
+  return findings.some((f) => f.kev || SEVERITY_RANK[f.severity] >= min);
 }
 
 export function markKev(findings, kev) {

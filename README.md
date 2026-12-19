@@ -30,8 +30,8 @@ To turn on AI triage, set `ANTHROPIC_API_KEY` (or sign in with `ant auth login` 
 
 ```
 --out <dir>        Output directory (default: cra-report)
---fail-on <level>  Exit 1 if a finding at this severity or above is not ruled
-                   unreachable, or any finding is actively exploited (KEV):
+--fail-on <level>  Exit 1 if any finding is at this severity or above, or is
+                   actively exploited (KEV):
                    none | low | moderate | high | critical (default: none)
 --ai / --no-ai     Force Claude reachability triage on or off
 --ai-max <n>       Max findings sent to Claude (default: 25)
@@ -65,7 +65,7 @@ jobs:
 
 1. **Static pass**: every first-party source file (`.js`, `.ts`, `.jsx`, `.tsx`, `.vue`, `.svelte`, ...) is searched for `import`/`require` of the vulnerable package. Each finding is labelled `imported`, `not imported` (declared but unused), or `transitive`.
 2. **AI pass** (optional): for `imported` findings, Claude gets the full advisory plus ±30 lines around each import. It returns a strict JSON verdict (`reachable` / `not_reachable` / `uncertain`), a confidence level, and a short reason that names the lines involved. The prompt tells it to answer `uncertain` when in doubt, and to treat the advisory and the code as untrusted data (a prompt-injection guard).
-3. **Gate**: `--fail-on` ignores only findings that the AI marked `not_reachable`. An actively exploited (KEV) finding always fails the gate.
+3. **Gate**: `--fail-on` counts every finding at or above the threshold, plus any actively exploited (KEV) finding. AI verdicts are advisory only and never loosen the gate: the scanned code may come from an untrusted pull request, and a planted comment could try to talk the model into "not reachable". Untrusted text (advisories, code, AI output) is escaped before it goes into the prompt or the Markdown report.
 
 AI failures never break the scan: they turn into `uncertain` with a note to review manually.
 

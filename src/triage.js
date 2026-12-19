@@ -22,16 +22,19 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
+// Keeps untrusted text from closing our XML-ish wrapper tags.
+const escapeXml = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
 export function buildPrompt(finding, codeExcerpts) {
-  const code = codeExcerpts.map((e) => `<file path="${e.path}">\n${e.text}</file>`).join("\n");
+  const code = codeExcerpts.map((e) => `<file path="${escapeXml(e.path)}">\n${escapeXml(e.text)}</file>`).join("\n");
   return `<advisory>
 id: ${finding.id} (aliases: ${finding.aliases.join(", ") || "none"})
 package: ${finding.package}@${finding.version}
 severity: ${finding.severity}
 fixed in: ${finding.fixed.join(", ") || "no fix listed"}
-summary: ${finding.summary}
+summary: ${escapeXml(finding.summary)}
 
-${finding.details}
+${escapeXml(finding.details)}
 </advisory>
 
 <application_code note="excerpts around every import of ${finding.package}; line numbers prefixed">

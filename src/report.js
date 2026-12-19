@@ -1,6 +1,18 @@
 import { SEVERITY_RANK } from "./osv.js";
 
-const cell = (s) => String(s ?? "").replaceAll("|", "\\|").replace(/\r?\n/g, " ");
+// Advisory text, code and AI output are untrusted: neutralize HTML and table breaks.
+const cell = (s) =>
+  String(s ?? "")
+    .replace(/[\\`*_[\]()!|]/g, "\\$&")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replace(/\r?\n/g, " ");
+// Code span whose fence is longer than any backtick run inside, so content can't escape it.
+const code = (s) => {
+  const text = String(s ?? "").replace(/\r?\n/g, " ").replaceAll("|", "\\|");
+  const fence = "`".repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((r) => r.length)) + 1);
+  return `${fence} ${text} ${fence}`;
+};
 const VERDICT_LABEL = {
   reachable: "🔴 reachable",
   imported: "🟠 imported",
@@ -42,7 +54,7 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
       "",
       "These are listed in the CISA Known Exploited Vulnerabilities catalogue. From 11 September 2026, manufacturers must notify actively exploited vulnerabilities in their products through the ENISA single reporting platform: an early warning within **24 hours** of becoming aware, a notification within **72 hours**, and a final report within **14 days** after a fix is available.",
       "",
-      ...kev.map((f) => `- **${f.id}** (${f.aliases.join(", ")}) in \`${f.package}@${f.version}\`: ${cell(f.summary)}. Fixed in: ${f.fixed.join(", ") || "no fix listed"}.`),
+      ...kev.map((f) => `- **${cell(f.id)}** (${cell(f.aliases.join(", "))}) in ${code(`${f.package}@${f.version}`)}: ${cell(f.summary)}. Fixed in: ${cell(f.fixed.join(", ") || "no fix listed")}.`),
       "",
     );
   }
@@ -56,7 +68,7 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
       "|---|---|---|---|---|---|---|",
       ...sorted.map(
         (f) =>
-          `| ${f.severity} | \`${f.package}@${f.version}\` | [${f.id}](${f.url}) ${cell(f.summary)} | ${cell(f.fixed.join(", ") || "none")} | ${f.direct ? "direct" : "transitive"}${f.dev ? " (dev)" : ""} | ${VERDICT_LABEL[f.verdict]} | ${f.kev ? "**yes**" : ""} |`,
+          `| ${f.severity} | ${code(`${f.package}@${f.version}`)} | [${cell(f.id)}](${f.url}) ${cell(f.summary)} | ${cell(f.fixed.join(", ") || "none")} | ${f.direct ? "direct" : "transitive"}${f.dev ? " (dev)" : ""} | ${VERDICT_LABEL[f.verdict]} | ${f.kev ? "**yes**" : ""} |`,
       ),
       "",
     );
@@ -67,11 +79,11 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
     lines.push("## Reachability notes", "");
     for (const f of triaged) {
       lines.push(
-        `### ${f.id} in \`${f.package}\``,
+        `### ${cell(f.id)} in ${code(f.package)}`,
         "",
-        `**${VERDICT_LABEL[f.verdict]}**${f.confidence ? ` (confidence: ${f.confidence})` : ""}: ${f.reason}`,
+        `**${VERDICT_LABEL[f.verdict]}**${f.confidence ? ` (confidence: ${f.confidence})` : ""}: ${cell(f.reason)}`,
         "",
-        ...f.usages.slice(0, 10).map((u) => `- \`${u.file}:${u.line}\` \`${cell(u.code)}\``),
+        ...f.usages.slice(0, 10).map((u) => `- ${code(`${u.file}:${u.line}`)} ${code(u.code)}`),
         ...(f.usages.length > 10 ? [`- ...and ${f.usages.length - 10} more`] : []),
         "",
       );
