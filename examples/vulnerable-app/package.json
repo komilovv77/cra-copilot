@@ -1,0 +1,11 @@
+{
+  "name": "vulnerable-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deliberately outdated dependencies to demo cra-copilot. Do not deploy.",
+  "dependencies": {
+    "lodash": "4.17.20",
+    "axios": "0.21.0",
+    "minimist": "1.2.5"
+  }
+}

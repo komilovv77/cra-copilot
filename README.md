@@ -1,0 +1,88 @@
+# CRA Copilot
+
+**AI-assisted EU Cyber Resilience Act readiness for npm projects.** One command (or one GitHub Action step) produces the vulnerability-handling evidence the CRA asks software manufacturers for:
+
+- 📦 **SBOM**: a CycloneDX 1.5 software bill of materials from your `package-lock.json`, with hashes and licenses (CRA Annex I, Part II (1)).
+- 🔍 **Vulnerability scan**: every component checked against [OSV.dev](https://osv.dev) (GitHub advisories, npm, and more).
+- 🚨 **Actively exploited check**: findings matched against the [CISA KEV catalogue](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), flagged with the CRA Article 14 reporting deadlines (24 h / 72 h / 14 days).
+- 🧠 **AI reachability triage**: static import analysis finds where each vulnerable package is used, then Claude reads the advisory and the code around it and decides whether the vulnerable function is actually *reachable*. Fewer false alarms, and a written reason for each decision.
+- 📝 **CRA report**: a Markdown report with findings, triage reasoning, and an Annex I Part II checklist. In GitHub Actions it is also posted to the job summary.
+
+> Why now: the CRA (Regulation (EU) 2024/2847) requires manufacturers to report actively exploited vulnerabilities from **11 September 2026**, and applies in full from **11 December 2027**. Products with digital elements sold in the EU need an SBOM and a vulnerability-handling process.
+
+## Quick start
+
+```bash
+npx github:komilovv77/cra-copilot ./my-project
+```
+
+Output goes to `cra-report/`:
+
+| File | What it is |
+|---|---|
+| `sbom.cdx.json` | CycloneDX 1.5 SBOM |
+| `findings.json` | Machine-readable findings with severity, fix versions, KEV status, and reachability verdict |
+| `cra-report.md` | Human-readable CRA report ([example](examples/vulnerable-app/cra-report/cra-report.md)) |
+
+To turn on AI triage, set `ANTHROPIC_API_KEY` (or sign in with `ant auth login` and pass `--ai`).
+
+### Options
+
+```
+--out <dir>        Output directory (default: cra-report)
+--fail-on <level>  Exit 1 if a finding at this severity or above is not ruled
+                   unreachable, or any finding is actively exploited (KEV):
+                   none | low | moderate | high | critical (default: none)
+--ai / --no-ai     Force Claude reachability triage on or off
+--ai-max <n>       Max findings sent to Claude (default: 25)
+--model <id>       Claude model (default: claude-opus-5-5)
+```
+
+## GitHub Action
+
+```yaml
+name: CRA
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  cra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: komilovv77/cra-copilot@main
+        with:
+          fail-on: high
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }} # optional
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cra-report
+          path: cra-report/
+```
+
+## How reachability triage works
+
+1. **Static pass**: every first-party source file (`.js`, `.ts`, `.jsx`, `.tsx`, `.vue`, `.svelte`, ...) is searched for `import`/`require` of the vulnerable package. Each finding is labelled `imported`, `not imported` (declared but unused), or `transitive`.
+2. **AI pass** (optional): for `imported` findings, Claude gets the full advisory plus ±30 lines around each import. It returns a strict JSON verdict (`reachable` / `not_reachable` / `uncertain`), a confidence level, and a short reason that names the lines involved. The prompt tells it to answer `uncertain` when in doubt, and to treat the advisory and the code as untrusted data (a prompt-injection guard).
+3. **Gate**: `--fail-on` ignores only findings that the AI marked `not_reachable`. An actively exploited (KEV) finding always fails the gate.
+
+AI failures never break the scan: they turn into `uncertain` with a note to review manually.
+
+## Limitations
+
+- npm only (lockfile v2/v3). pnpm, Yarn, and other ecosystems are not supported yet.
+- Reachability is a triage aid, not proof. Dynamic imports with computed names, and use through a transitive parent, are not traced.
+- The report is engineering evidence for CRA conformity work, not legal advice.
+
+## Development
+
+```bash
+npm install
+npm test
+node src/cli.js examples/vulnerable-app --no-ai
+```
+
+## License
+
+MIT

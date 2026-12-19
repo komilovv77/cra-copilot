@@ -1,0 +1,48 @@
+name: CRA Copilot
+description: EU Cyber Resilience Act readiness for npm projects - SBOM, vulnerability scan, KEV check, AI reachability triage, CRA report.
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Project directory containing package-lock.json
+    default: "."
+  out:
+    description: Output directory for sbom.cdx.json, findings.json and cra-report.md
+    default: cra-report
+  fail-on:
+    description: "Fail the job at this severity or above (none, low, moderate, high, critical). Actively exploited (KEV) findings always fail unless none."
+    default: none
+  ai:
+    description: Use Claude for reachability triage (needs anthropic-api-key)
+    default: "true"
+  anthropic-api-key:
+    description: Anthropic API key, from a repository secret
+    required: false
+  model:
+    description: Claude model id
+    default: claude-opus-5-5
+
+runs:
+  using: composite
+  steps:
+    - name: Install cra-copilot
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --omit=dev --no-audit --no-fund
+    - name: Run cra-copilot
+      shell: bash
+      # Inputs go through env, never inlined into the script, to avoid shell injection.
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        CRA_PATH: ${{ inputs.path }}
+        CRA_OUT: ${{ inputs.out }}
+        CRA_FAIL_ON: ${{ inputs.fail-on }}
+        CRA_AI: ${{ inputs.ai }}
+        CRA_MODEL: ${{ inputs.model }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+      run: |
+        ai_flag=--no-ai
+        if [ "$CRA_AI" = "true" ] && [ -n "$ANTHROPIC_API_KEY" ]; then ai_flag=--ai; fi
+        node "$ACTION_PATH/src/cli.js" "$CRA_PATH" --out "$CRA_OUT" --fail-on "$CRA_FAIL_ON" --model "$CRA_MODEL" "$ai_flag"
