@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRA Copilot: Cyber Resilience Act evidence for npm projects</title>
+<meta name="description" content="Open-source CLI and GitHub Action that builds a CycloneDX SBOM, scans for known and actively exploited vulnerabilities, triages reachability with AI, and writes a Cyber Resilience Act report.">
+<meta property="og:title" content="CRA Copilot">
+<meta property="og:description" content="Cyber Resilience Act evidence for npm projects, from one command.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%231F3FA8'/%3E%3Cpath d='m10.5 16 4 4 7-8' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #F5F7FA;
+    --sheet: #FFFFFF;
+    --ink: #14213D;
+    --ink-soft: #4A5572;
+    --rule: #D9DFEA;
+    --blue: #1F3FA8;
+    --blue-deep: #142C7A;
+    --term: #0F1A33;
+    --term-text: #D6DEEE;
+    --critical: #B8322A;
+    --high: #AE4612;
+    --moderate: #8A6408;
+    --safe: #2B7653;
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  a:hover { color: var(--blue-deep); }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+  code, pre, kbd { font-family: var(--mono); }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; justify-content: space-between; padding-block: 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+  .brand svg { width: 26px; height: 26px; }
+  .top nav { display: flex; gap: 26px; font-size: 15px; }
+  .top nav a { color: var(--ink-soft); text-decoration: none; }
+  .top nav a:hover { color: var(--ink); }
+
+  /* Hero */
+  .hero { display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: center; padding-block: 56px 88px; }
+  .hero h1 {
+    font-family: var(--display);
+    font-size: clamp(40px, 5.4vw, 64px);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    font-weight: 700;
+    margin: 0 0 22px;
+    max-width: 12ch;
+  }
+  .lede { font-size: 19px; color: var(--ink-soft); max-width: 46ch; margin: 0 0 30px; }
+  .cmd {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px;
+    padding: 8px 8px 8px 16px; max-width: 520px;
+  }
+  .hero > div, .usage > div { min-width: 0; }
+  .cmd code { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow-x: auto; color: var(--ink); }
+  .cmd code::before { content: "$ "; color: var(--ink-soft); }
+  .btn {
+    font: 600 15px/1 var(--sans); border: 0; cursor: pointer; border-radius: 7px;
+    padding: 11px 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: var(--blue-deep); color: #fff; }
+  .btn-quiet { background: transparent; color: var(--ink); border: 1px solid var(--rule); }
+  .btn-quiet:hover { border-color: var(--ink-soft); color: var(--ink); }
+  .hero-links { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+
+  /* Terminal: the one animated moment */
+  .term {
+    background: var(--term); color: var(--term-text); border-radius: 14px;
+    box-shadow: 0 30px 60px -30px rgba(20, 33, 61, 0.55);
+    font: 13.5px/1.7 var(--mono); overflow: hidden;
+  }
+  .term-bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid #1E2B4D; }
+  .term-bar i { width: 11px; height: 11px; border-radius: 50%; background: #2A3860; }
+  .term-bar span { margin-left: 10px; color: #8392B5; font-size: 12px; }
+  .term-body { padding: 18px 20px 22px; min-height: 200px; }
+  .term-body p { margin: 0; white-space: pre-wrap; }
+  .t-cmd { color: #FFFFFF; }
+  .t-cmd::before { content: "$ "; color: #8C9BBE; }
+  .t-dim { color: #8392B5; }
+  .t-warn { color: #F2B35C; }
+  .t-bad { color: #FF8A7A; }
+  .t-ok { color: #7FD4A8; }
+  .term-body p.pending { visibility: hidden; }
+  .cursor { display: inline-block; width: 8px; height: 15px; background: #D6DEEE; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+  .term-note { font: 13px/1.5 var(--sans); color: var(--ink-soft); margin: 12px 4px 0; }
+
+  /* Sections */
+  section { padding: 84px 0; border-top: 1px solid var(--rule); }
+  h2 { font-family: var(--display); font-size: clamp(30px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -0.025em; margin: 0 0 14px; font-weight: 700; max-width: 22ch; }
+  .intro { color: var(--ink-soft); max-width: 62ch; margin: 0 0 44px; font-size: 18px; }
+  h3 { font-size: 19px; margin: 0 0 6px; letter-spacing: -0.01em; }
+
+  /* Timeline: CRA dates really are a sequence */
+  .timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 2px; background: var(--rule); }
+  .timeline li { position: relative; padding: 36px 28px 0 0; }
+  .timeline li::before { content: ""; position: absolute; top: 2px; left: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 2px solid var(--blue); }
+  .timeline li.now::before { background: var(--blue); box-shadow: 0 0 0 6px rgba(31, 63, 168, 0.15); }
+  .timeline time { display: block; font-family: var(--display); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .timeline p { margin: 0; color: var(--ink-soft); max-width: 34ch; }
+  .timeline strong { color: var(--ink); }
+
+  /* Pipeline: a real sequence of steps */
+  .pipeline { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--sheet); overflow: hidden; }
+  .pipeline li { counter-increment: step; padding: 26px 22px 28px; border-right: 1px solid var(--rule); }
+  .pipeline li:last-child { border-right: 0; }
+  .pipeline li::before { content: counter(step); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; margin-bottom: 16px; }
+  .pipeline h3 { font-size: 17px; }
+  .pipeline p { margin: 0; font-size: 15px; color: var(--ink-soft); }
+
+  /* Report preview */
+  .report { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+  .report-head { display: flex; flex-wrap: wrap; gap: 32px; padding: 24px 26px; border-bottom: 1px solid var(--rule); }
+  .stat b { display: block; font-family: var(--display); font-size: 30px; letter-spacing: -0.02em; line-height: 1.1; }
+  .stat span { font-size: 14px; color: var(--ink-soft); }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 720px; }
+  th, td { text-align: left; padding: 14px 26px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-size: 13px; font-weight: 600; color: var(--ink-soft); background: #FAFBFD; }
+  tr:last-child td { border-bottom: 0; }
+  td code { font-size: 13.5px; }
+  .sev { font-weight: 700; font-size: 13px; }
+  .sev-critical { color: var(--critical); }
+  .sev-high { color: var(--high); }
+  .sev-moderate { color: var(--moderate); }
+  .chip { display: inline-block; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .chip-imported { background: #FCEBDD; color: #8A3A10; }
+  .chip-safe { background: #DDF0E6; color: #1E5A3F; }
+  .report-foot { padding: 16px 26px; font-size: 14px; color: var(--ink-soft); border-top: 1px solid var(--rule); background: #FAFBFD; }
+
+  /* Trust */
+  .trust { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 56px; }
+  .trust div { padding-left: 18px; border-left: 3px solid var(--blue); }
+  .trust p { margin: 0; color: var(--ink-soft); }
+
+  /* Usage */
+  .usage { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .usage h3 { margin-bottom: 4px; }
+  .usage > div > p { margin: 0 0 14px; color: var(--ink-soft); font-size: 15px; }
+  .code { position: relative; background: var(--term); color: var(--term-text); border-radius: 10px; }
+  .code pre { margin: 0; padding: 20px 22px; overflow-x: auto; font-size: 13.5px; line-height: 1.65; }
+  .code .copy { position: absolute; top: 10px; right: 10px; background: #22305A; color: #fff; padding: 7px 11px; font-size: 13px; }
+  .code .copy:hover { background: #2E3F73; color: #fff; }
+  .k { color: #9DB4FF; }
+  .s { color: #A8E0C0; }
+  .c { color: #8C9BBE; }
+
+  footer { border-top: 1px solid var(--rule); padding: 36px 0 52px; font-size: 14px; color: var(--ink-soft); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  footer p { margin: 0; max-width: 60ch; }
+
+  @media (max-width: 920px) {
+    .hero { grid-template-columns: 1fr; padding-block-start: 28px; gap: 40px; }
+    .pipeline { grid-template-columns: 1fr; }
+    .pipeline li { border-right: 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 44px 1fr; column-gap: 8px; }
+    .pipeline li::before { grid-row: span 2; margin: 0; }
+    .pipeline li:last-child { border-bottom: 0; }
+    .usage, .trust { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 0 20px; }
+    .top nav { display: none; }
+    section { padding: 64px 0; }
+    .timeline { grid-template-columns: 1fr; gap: 28px; }
+    .timeline::before { left: 7px; right: auto; top: 0; bottom: 0; width: 2px; height: auto; }
+    .timeline li { padding: 0 0 0 36px; }
+    .term-body { min-height: 0; font-size: 12.5px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="brand" href="#">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="#1F3FA8"/><path d="m10.5 16 4 4 7-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    CRA Copilot
+  </a>
+  <nav aria-label="Page sections">
+    <a href="#law">The law</a>
+    <a href="#how">How it works</a>
+    <a href="#use">Use it</a>
+    <a href="https://github.com/komilovv77/cra-copilot">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>Cyber Resilience Act evidence, from one command.</h1>
+      <p class="lede">CRA Copilot reads your npm project and writes the vulnerability-handling evidence the EU now asks for: an SBOM, known and actively exploited vulnerabilities, whether your code reaches them, and a report you can hand to an auditor.</p>
+      <div class="cmd">
+        <code id="cmd">npx github:komilovv77/cra-copilot#v0.1.0 .</code>
+        <button class="btn btn-primary" type="button" data-copy="cmd">Copy</button>
+      </div>
+      <div class="hero-links">
+        <a class="btn btn-quiet" href="https://github.com/komilovv77/cra-copilot">View source on GitHub</a>
+        <a class="btn btn-quiet" href="https://github.com/komilovv77/cra-copilot/blob/v0.1.0/examples/vulnerable-app/cra-report/cra-report.md">Read a sample report</a>
+      </div>
+    </div>
+
+    <div>
+      <div class="term" role="img" aria-label="Terminal output of a CRA Copilot scan: 4 components, 30 known vulnerabilities, 0 actively exploited, report written, build failed on high severity findings.">
+        <div class="term-bar"><i></i><i></i><i></i><span>examples/vulnerable-app</span></div>
+        <div class="term-body" id="term">
+          <p class="t-cmd">npx github:komilovv77/cra-copilot#v0.1.0 . --fail-on high</p>
+          <p class="t-dim">cra-copilot 0.1.0: scanning ./vulnerable-app</p>
+          <p>  SBOM: <span class="t-ok">4 components</span></p>
+          <p>  OSV: <span class="t-warn">30 known vulnerabilities</span>, 0 actively exploited</p>
+          <p>  Wrote ./cra-report/cra-report.md</p>
+          <p class="t-bad">cra-copilot: failing because findings meet --fail-on high</p>
+          <p><span class="cursor"></span></p>
+        </div>
+      </div>
+      <p class="term-note">A real scan of the deliberately outdated demo app in the repository.</p>
+    </div>
+  </div>
+
+  <section id="law">
+    <div class="wrap">
+      <h2>The CRA turns dependency hygiene into a legal duty.</h2>
+      <p class="intro">Regulation (EU) 2024/2847 covers software and connected products sold in the EU. Manufacturers must document what their products contain, fix vulnerabilities without delay, and report the ones attackers are already exploiting.</p>
+      <ol class="timeline">
+        <li>
+          <time datetime="2024-12-10">10 Dec 2024</time>
+          <p>The regulation <strong>enters into force</strong>. The transition period starts.</p>
+        </li>
+        <li class="now">
+          <time datetime="2026-09-11">11 Sep 2026</time>
+          <p><strong>Reporting starts.</strong> Actively exploited vulnerabilities need an early warning within 24 hours, a notification within 72 hours, and a final report within 14 days of a fix.</p>
+        </li>
+        <li>
+          <time datetime="2027-12-11">11 Dec 2027</time>
+          <p><strong>Full application.</strong> Every product needs the Annex I essential requirements, including an SBOM and a vulnerability-handling process.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>Five steps, one run.</h2>
+      <p class="intro">Each run goes from your lockfile to a finished report. Only the AI step needs an API key; everything else uses free, open data.</p>
+      <ol class="pipeline">
+        <li><h3>Inventory</h3><p>Builds a CycloneDX 1.5 SBOM from <code>package-lock.json</code>, with hashes, licenses and dependency scope.</p></li>
+        <li><h3>Scan</h3><p>Checks every component against OSV.dev and records severity and the version that fixes it.</p></li>
+        <li><h3>Exploited check</h3><p>Matches findings against the CISA catalogue of vulnerabilities attackers use right now.</p></li>
+        <li><h3>Reachability</h3><p>Finds where your code imports each vulnerable package. Claude can then read the advisory and the code and explain whether the flaw is reachable.</p></li>
+        <li><h3>Report</h3><p>Writes the CRA report and SBOM, posts them to the CI job summary, and fails the build if you ask it to.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="report">
+    <div class="wrap">
+      <h2>A report that says what to fix first.</h2>
+      <p class="intro">Findings are sorted by urgency and marked with whether your own code uses the vulnerable package, so a list of 30 advisories becomes a short list of real work.</p>
+      <div class="report">
+        <div class="report-head">
+          <div class="stat"><b>4</b><span>components in the SBOM</span></div>
+          <div class="stat"><b>30</b><span>known vulnerabilities</span></div>
+          <div class="stat"><b>0</b><span>actively exploited</span></div>
+          <div class="stat"><b>29</b><span>in packages your code imports</span></div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th scope="col">Severity</th><th scope="col">Package</th><th scope="col">Advisory</th><th scope="col">Fixed in</th><th scope="col">Your code</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="sev sev-critical">Critical</span></td><td><code>minimist@1.2.5</code></td><td>Prototype pollution</td><td><code>1.2.6</code></td><td><span class="chip chip-safe">Not imported</span></td></tr>
+              <tr><td><span class="sev sev-high">High</span></td><td><code>lodash@4.17.20</code></td><td>Command injection in <code>_.template</code></td><td><code>4.17.21</code></td><td><span class="chip chip-imported">Imported in server.js</span></td></tr>
+              <tr><td><span class="sev sev-high">High</span></td><td><code>axios@0.21.0</code></td><td>SSRF and credential leakage via absolute URL</td><td><code>0.30.0</code></td><td><span class="chip chip-imported">Imported in server.js</span></td></tr>
+              <tr><td><span class="sev sev-moderate">Moderate</span></td><td><code>axios@0.21.0</code></td><td>Server-side request forgery</td><td><code>0.21.1</code></td><td><span class="chip chip-imported">Imported in server.js</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="report-foot">An excerpt of the demo app's report. The full report adds code locations, AI reasoning and an Annex I Part II checklist.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="trust">
+    <div class="wrap">
+      <h2>Built to run on code you don't trust.</h2>
+      <p class="intro">A pull request can come from anyone, so the scanner treats the code it reads as hostile.</p>
+      <div class="trust">
+        <div><h3>AI never opens the gate</h3><p>Claude's verdicts appear in the report but cannot pass a failing build. A comment planted in a pull request can't talk the model into hiding a vulnerability.</p></div>
+        <div><h3>Untrusted text is escaped</h3><p>Advisories, code and file paths are escaped in the prompt and in the Markdown report, so they can't inject links, HTML or instructions.</p></div>
+        <div><h3>No shell injection in CI</h3><p>Action inputs reach the script through environment variables, never pasted into shell commands. The workflow runs with read-only permissions.</p></div>
+        <div><h3>Fails safe</h3><p>If the AI is unavailable or declines, the finding is marked uncertain for manual review and the scan carries on.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="use">
+    <div class="wrap">
+      <h2>Use it on your project.</h2>
+      <p class="intro">Requires Node 20 or later and a <code>package-lock.json</code>. AI triage is optional: set <code>ANTHROPIC_API_KEY</code> to turn it on.</p>
+      <div class="usage">
+        <div>
+          <h3>On your computer</h3>
+          <p>Run it in the project folder. The report lands in <code>cra-report/</code>.</p>
+          <div class="code">
+            <button class="btn copy" type="button" data-copy="cli">Copy</button>
+<pre id="cli">npx github:komilovv77/cra-copilot#v0.1.0 . --fail-on high</pre>
+          </div>
+        </div>
+        <div>
+          <h3>In GitHub Actions</h3>
+          <p>Add a step to any workflow. Each run posts the report to its summary page.</p>
+          <div class="code">
+            <button class="btn copy" type="button" data-copy="action">Copy</button>
+<pre id="action"><span class="k">- uses:</span> <span class="s">actions/checkout@v4</span>
+<span class="k">- uses:</span> <span class="s">komilovv77/cra-copilot@v0.1.0</span>
+  <span class="k">with:</span>
+    <span class="k">fail-on:</span> <span class="s">high</span>
+    <span class="c"># optional, enables AI triage</span>
+    <span class="k">anthropic-api-key:</span> <span class="s">${{ secrets.ANTHROPIC_API_KEY }}</span></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>CRA Copilot is open source under the MIT license. Its reports are engineering evidence for conformity work, not legal advice. This page loads no third-party fonts, scripts or trackers.</p>
+    <p><a href="https://github.com/komilovv77/cra-copilot">github.com/komilovv77/cra-copilot</a></p>
+  </div>
+</footer>
+
+<script>
+  // Copy buttons
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const text = document.getElementById(btn.dataset.copy).innerText;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied";
+      } catch {
+        btn.textContent = "Select and copy";
+      }
+      setTimeout(() => (btn.textContent = "Copy"), 2000);
+    });
+  });
+
+  // One orchestrated moment: replay the scan line by line, unless reduced motion is on.
+  const lines = [...document.querySelectorAll("#term p")];
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    lines.forEach((p) => p.classList.add("pending"));
+    const delays = [0, 600, 1100, 2000, 2500, 3000, 3300];
+    lines.forEach((p, i) => setTimeout(() => p.classList.remove("pending"), delays[i] ?? 3300));
+  }
+</script>
+</body>
+</html>
