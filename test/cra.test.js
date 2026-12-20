@@ -141,10 +141,11 @@ test("renderReport keeps untrusted code and AI text from escaping markdown", () 
   const md = renderReport({
     project: { name: "demo", version: "1.0.0" },
     components: [],
-    findings: [{ ...finding, kev: false, url: "u", direct: true, verdict: "uncertain", reason: "<img src=x> [click](http://evil)", usages: [{ file: "a.js", line: 1, code: "x = `y` // ![p](http://evil)" }] }],
+    findings: [{ ...finding, kev: false, url: "u", direct: true, verdict: "uncertain", reason: "<img src=x> [click](http://evil)\r| x |\u2028y", usages: [{ file: "a.js", line: 1, code: "x = `y` // ![p](http://evil)" }] }],
     kevChecked: true, hasSecurityPolicy: true, aiUsed: true, toolVersion: "0.0.0",
   });
   assert.doesNotMatch(md, /<img/);
+  assert.doesNotMatch(md, /[\r\u2028\u2029]/);
   assert.doesNotMatch(md, /\[click\]\(/);
   assert.match(md, /`` x = `y` \/\/ !\[p\]\(http:\/\/evil\) ``/);
 });

@@ -6,10 +6,10 @@ const cell = (s) =>
     .replace(/[\\`*_[\]()!|]/g, "\\$&")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replace(/\r?\n/g, " ");
+    .replace(/\r\n|[\r\n\u2028\u2029]/g, " ").replace(/[\u0000-\u001f\u007f]/g, "");
 // Code span whose fence is longer than any backtick run inside, so content can't escape it.
 const code = (s) => {
-  const text = String(s ?? "").replace(/\r?\n/g, " ").replaceAll("|", "\\|");
+  const text = String(s ?? "").replace(/\r\n|[\r\n\u2028\u2029]/g, " ").replace(/[\u0000-\u001f\u007f]/g, "").replaceAll("|", "\\|");
   const fence = "`".repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((r) => r.length)) + 1);
   return `${fence} ${text} ${fence}`;
 };
