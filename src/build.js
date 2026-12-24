@@ -1,19 +1,32 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, isAbsolute, join, relative, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-// The scanned folder is untrusted (it may be a pull request). Never let it supply the git binary:
-// on Windows a git.exe in the working directory would win the executable search.
+// The whole checkout is untrusted (it may be a pull request), not just the scanned subfolder.
+// npm and npx also put <project>/node_modules/.bin on PATH, so a planted git there would win.
+const real = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+const inside = (child, parent) => { const rel = relative(parent, child); return rel === "" || (rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel)); };
+
+// Outermost ancestor holding a .git entry: the checkout root, or the folder itself.
+function checkoutRoot(dir) {
+  let top = dir;
+  for (let d = dir, prev = ""; d !== prev; prev = d, d = dirname(d)) if (existsSync(join(d, ".git"))) top = d;
+  return top;
+}
+
 export function findGit(scannedDir, pathEnv = process.env.PATH ?? "") {
-  const scanned = resolve(scannedDir);
+  const scanned = real(scannedDir);
+  const untrusted = [scanned, checkoutRoot(scanned), real(process.cwd())];
   const name = process.platform === "win32" ? "git.exe" : "git";
   for (const entry of pathEnv.split(delimiter)) {
     if (!entry || !isAbsolute(entry)) continue;
-    const rel = relative(scanned, resolve(entry));
-    if (rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))) continue; // inside the scanned folder
+    if (resolve(entry).split(sep).includes("node_modules")) continue;
     const candidate = join(entry, name);
-    if (existsSync(candidate)) return candidate;
+    if (!existsSync(candidate)) continue;
+    const exe = real(candidate);
+    if (untrusted.some((root) => inside(exe, root))) continue;
+    return candidate;
   }
   return null;
 }

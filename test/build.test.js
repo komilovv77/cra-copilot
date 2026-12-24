@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { getBuildInfo, findGit } from "../src/build.js";
@@ -70,5 +70,24 @@ test("findGit never picks a git binary from the scanned folder or a relative PAT
     assert.equal(findGit(dir, [dir, "."].join(delimiter)), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("findGit ignores node_modules/.bin and the checkout root above the scanned subfolder", () => {
+  const root = tmp();
+  try {
+    const exe = process.platform === "win32" ? "git.exe" : "git";
+    mkdirSync(join(root, ".git"));
+    mkdirSync(join(root, "sub"));
+    const bin = join(root, "node_modules", ".bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, exe), "planted");
+    writeFileSync(join(root, exe), "planted");
+    const real = findGit(join(root, "sub"));
+    assert.ok(real);
+    assert.equal(findGit(join(root, "sub"), [bin, root, process.env.PATH].join(delimiter)), real);
+    assert.equal(findGit(join(root, "sub"), [bin, root].join(delimiter)), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
