@@ -3,10 +3,25 @@ const KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_
 
 export const SEVERITY_RANK = { UNKNOWN: 0, LOW: 1, MODERATE: 2, HIGH: 3, CRITICAL: 4 };
 
-async function getJson(fetchImpl, url, init) {
-  const res = await fetchImpl(url, init);
-  if (!res.ok) throw new Error(`${init?.method ?? "GET"} ${url} failed: HTTP ${res.status}`);
-  return res.json();
+// Retries network errors, timeouts, HTTP 429 and 5xx. Other statuses (e.g. 404) fail at once.
+// Safe for the querybatch POST too: it only reads.
+export async function getJson(fetchImpl, url, init, delays = [500, 1500, 4000]) {
+  for (let attempt = 0; ; attempt++) {
+    let reason;
+    let retry = true;
+    try {
+      const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(30_000) });
+      if (res.ok) return await res.json();
+      reason = `HTTP ${res.status}`;
+      retry = res.status === 429 || res.status >= 500;
+    } catch (err) {
+      reason = err.cause?.code ? `${err.message} (${err.cause.code})` : err.message;
+    }
+    if (!retry || attempt >= delays.length) {
+      throw new Error(`${init?.method ?? "GET"} ${url} failed: ${reason}${attempt ? ` after ${attempt + 1} attempts` : ""}`);
+    }
+    await new Promise((done) => setTimeout(done, delays[attempt]));
+  }
 }
 
 // Queries OSV.dev for every component, then fetches full advisory details.
