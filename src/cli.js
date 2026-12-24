@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { parseLockfile, toCycloneDX } from "./sbom.js";
+import { mergeComponents, parseLockfile, toCycloneDX } from "./sbom.js";
 import { parsePnpmLock } from "./pnpm.js";
 import { scanComponents, loadKev, markKev, shouldFail, SEVERITY_RANK } from "./osv.js";
 import { listSourceFiles, findUsages, excerpts, staticVerdict } from "./reach.js";
@@ -64,10 +64,19 @@ async function main() {
   if (!existsSync(npmLock) && !existsSync(pnpmLock)) throw new Error(`no package-lock.json or pnpm-lock.yaml in ${dir}`);
 
   console.log(`cra-copilot ${VERSION}: scanning ${dir}`);
-  // package-lock.json wins when both exist.
-  const inventory = existsSync(npmLock)
-    ? parseLockfile(JSON.parse(readFileSync(npmLock, "utf8")))
-    : parsePnpmLock(readFileSync(pnpmLock, "utf8"), readPackageJson(dir));
+  // With both lockfiles we can't tell which one gets installed, so scan the union: a clean but
+  // unused lockfile must not hide the real one.
+  const parsed = [
+    ...(existsSync(npmLock) ? [parseLockfile(JSON.parse(readFileSync(npmLock, "utf8")))] : []),
+    ...(existsSync(pnpmLock) ? [parsePnpmLock(readFileSync(pnpmLock, "utf8"), readPackageJson(dir))] : []),
+  ];
+  if (parsed.length > 1) console.warn("  warning: both package-lock.json and pnpm-lock.yaml found; scanning both");
+  const inventory = {
+    project: parsed[0].project,
+    components: mergeComponents(parsed.flatMap((p) => p.components)),
+    unscanned: parsed.flatMap((p) => p.unscanned ?? []),
+  };
+  for (const u of inventory.unscanned) console.warn(`  warning: not scanned, no version in lockfile: ${JSON.stringify(u.key)}${u.local ? " (local folder)" : ""}`);
   const build = getBuildInfo(dir);
   console.log(`  SBOM: ${inventory.components.length} components`);
   if (build) console.log(`  Build: ${[build.tag && `tag ${build.tag}`, build.commit && `commit ${build.commit.slice(0, 12)}`].filter(Boolean).join(", ")}`);
@@ -106,6 +115,10 @@ async function main() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
   console.log(`  Wrote ${join(out, "cra-report.md")}`);
 
+  if (failOn !== "none" && inventory.unscanned.some((u) => !u.local)) {
+    console.error("cra-copilot: failing because some third-party packages could not be scanned");
+    return 1;
+  }
   if (shouldFail(findings, failOn)) {
     console.error(`cra-copilot: failing because findings meet --fail-on ${failOn}`);
     return 1;

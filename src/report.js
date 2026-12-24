@@ -23,7 +23,7 @@ const VERDICT_LABEL = {
   not_reachable: "🟢 not reachable",
 };
 
-export function renderReport({ project, components, findings, kevChecked, hasSecurityPolicy, aiUsed, toolVersion, build = null }) {
+export function renderReport({ project, components, findings, kevChecked, hasSecurityPolicy, aiUsed, toolVersion, build = null, unscanned = [] }) {
   const sorted = [...findings].sort(
     (a, b) => Number(b.kev) - Number(a.kev) || SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.package.localeCompare(b.package),
   );
@@ -32,7 +32,7 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
   const direct = components.filter((c) => c.direct).length;
 
   const lines = [
-    `# CRA vulnerability report: ${project.name}@${project.version}`,
+    `# CRA vulnerability report: ${cell(project.name)}@${cell(project.version)}`,
     "",
     `Generated ${new Date().toISOString().slice(0, 10)} by cra-copilot ${toolVersion}. Supports Annex I Part II and Article 14 of the EU Cyber Resilience Act (Regulation (EU) 2024/2847). This is engineering evidence, not legal advice.`,
     "",
@@ -42,6 +42,7 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
     "|---|---|",
     `| Build scanned | ${buildLabel(build)} |`,
     `| Components in SBOM | ${components.length} (${direct} direct, ${components.length - direct} transitive) |`,
+    ...(unscanned.length ? [`| Not scanned (no version in lockfile) | ${unscanned.map((u) => code(u.key) + (u.local ? " (local folder)" : "")).join(", ")} |`] : []),
     `| Known vulnerabilities | ${findings.length} |`,
     `| Critical / High / Moderate / Low | ${["CRITICAL", "HIGH", "MODERATE", "LOW"].map((s) => count((f) => f.severity === s)).join(" / ")} |`,
     `| Actively exploited (CISA KEV) | ${kevChecked ? kev.length : "not checked"} |`,

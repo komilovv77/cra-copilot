@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parsePnpmLock } from "../src/pnpm.js";
+import { mergeComponents, toCycloneDX } from "../src/sbom.js";
+import { renderReport } from "../src/report.js";
 
 const V9 = `
 lockfileVersion: '9.0'
@@ -33,6 +35,8 @@ packages:
     resolution: {integrity: sha512-EEEE}
   evil@https://codeload.github.com/x/y/tar.gz/abc:
     resolution: {tarball: https://codeload.github.com/x/y/tar.gz/abc}
+  local-thing@file:../x:
+    resolution: {directory: ../x, type: directory}
 snapshots:
   lodash@4.17.21: {}
   minimist@1.2.5: {}
@@ -48,7 +52,7 @@ test("parsePnpmLock v9: names, purls, direct and dev flags, peer suffixes, alias
   const { project, components } = parsePnpmLock(V9, { name: "app", version: "2.0.0" });
   assert.deepEqual(project, { name: "app", version: "2.0.0" });
   const by = Object.fromEntries(components.map((c) => [c.name, c]));
-  assert.deepEqual(Object.keys(by).sort(), ["@scope/pkg", "lodash", "minimist", "react", "react-dom"]); // no git/file deps
+  assert.deepEqual(Object.keys(by).sort(), ["@scope/pkg", "lodash", "minimist", "react", "react-dom"]);
   assert.equal(by["@scope/pkg"].purl, "pkg:npm/%40scope/pkg@1.0.0");
   assert.equal(by.lodash.direct, true); // through the alias
   assert.equal(by["react-dom"].direct, true);
@@ -83,4 +87,54 @@ packages:
 test("parsePnpmLock rejects unsupported versions", () => {
   assert.throws(() => parsePnpmLock("lockfileVersion: 5.4\npackages: {}\n"), /only 6.x and 9.x/);
   assert.throws(() => parsePnpmLock(""), /missing/);
+});
+
+test("packages without a version are reported as unscanned, never dropped", () => {
+  const inv = parsePnpmLock(V9);
+  assert.deepEqual(inv.unscanned.map((u) => [u.name, u.local]), [["evil", false], ["local-thing", true]]);
+  assert.ok(toCycloneDX(inv, "0").components.some((c) => c.name === "evil"));
+  const md = renderReport({ ...inv, findings: [], kevChecked: true, hasSecurityPolicy: true, aiUsed: false, toolVersion: "0" });
+  assert.match(md, /Not scanned.*evil@https/);
+});
+
+test("git dependencies are scanned with the version from their entry (v9 and v6)", () => {
+  const v9 = parsePnpmLock(`
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      is-number: {specifier: 'github:j/is-number', version: 'https://codeload.github.com/j/is-number/tar.gz/abc'}
+packages:
+  is-number@https://codeload.github.com/j/is-number/tar.gz/abc:
+    resolution: {tarball: 'https://codeload.github.com/j/is-number/tar.gz/abc'}
+    version: 7.0.0
+snapshots:
+  is-number@https://codeload.github.com/j/is-number/tar.gz/abc: {}
+`);
+  const v6 = parsePnpmLock(`
+lockfileVersion: '6.0'
+dependencies:
+  is-number: {specifier: 'github:j/is-number', version: github.com/j/is-number/abc}
+packages:
+  github.com/j/is-number/abc:
+    resolution: {tarball: 'https://codeload.github.com/j/is-number/tar.gz/abc'}
+    name: is-number
+    version: 7.0.0
+`);
+  for (const { components, unscanned } of [v9, v6]) {
+    assert.deepEqual(components.map((c) => [c.purl, c.direct, c.dev]), [["pkg:npm/is-number@7.0.0", true, false]]);
+    assert.deepEqual(unscanned, []);
+  }
+});
+
+test("mergeComponents keeps the stricter flags and fills gaps", () => {
+  const base = { name: "a", version: "1.0.0", purl: "pkg:npm/a@1.0.0" };
+  const [c] = mergeComponents([{ ...base, direct: false, dev: true }, { ...base, direct: true, dev: false, license: "MIT" }]);
+  assert.deepEqual([c.direct, c.dev, c.license], [true, false, "MIT"]);
+});
+
+test("report heading escapes the project name and version", () => {
+  const md = renderReport({ project: { name: "x\n<img src=a>[c](http://e)", version: "1|2" }, components: [], findings: [], kevChecked: true, hasSecurityPolicy: true, aiUsed: false, toolVersion: "0" });
+  const heading = md.split("\n")[0];
+  assert.ok(heading.includes("&lt;img") && heading.includes("\\[c\\]") && heading.includes("1\\|2"), heading);
 });

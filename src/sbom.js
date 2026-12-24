@@ -42,6 +42,23 @@ export function parseLockfile(lock) {
   };
 }
 
+// De-duplicates by purl. Direct in any place is direct; dev only if dev everywhere.
+export function mergeComponents(components) {
+  const byPurl = new Map();
+  for (const c of components) {
+    const seen = byPurl.get(c.purl);
+    if (!seen) {
+      byPurl.set(c.purl, { ...c });
+      continue;
+    }
+    seen.direct ||= c.direct;
+    seen.dev &&= c.dev;
+    seen.license ??= c.license;
+    seen.integrity ??= c.integrity;
+  }
+  return [...byPurl.values()].sort((a, b) => a.purl.localeCompare(b.purl));
+}
+
 export function toPurl(name, version) {
   return `pkg:npm/${name.replace(/^@/, "%40")}@${version}`;
 }
@@ -54,7 +71,7 @@ function toHash(integrity) {
   return { alg, content: Buffer.from(m[2], "base64").toString("hex") };
 }
 
-export function toCycloneDX({ project, components }, toolVersion, build = null) {
+export function toCycloneDX({ project, components, unscanned = [] }, toolVersion, build = null) {
   return {
     bomFormat: "CycloneDX",
     specVersion: "1.5",
@@ -77,7 +94,7 @@ export function toCycloneDX({ project, components }, toolVersion, build = null) 
         }),
       },
     },
-    components: components.map((c) => {
+    components: [...components.map((c) => {
       const hash = toHash(c.integrity);
       return {
         type: "library",
@@ -89,6 +106,6 @@ export function toCycloneDX({ project, components }, toolVersion, build = null) 
         ...(c.license && { licenses: [{ license: { name: String(c.license) } }] }),
         ...(hash && { hashes: [hash] }),
       };
-    }),
+    }), ...unscanned.map((u) => ({ type: "library", "bom-ref": u.key, name: u.name }))],
   };
 }
