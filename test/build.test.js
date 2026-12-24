@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { getBuildInfo } from "../src/build.js";
+import { delimiter, dirname, join } from "node:path";
+import { getBuildInfo, findGit } from "../src/build.js";
 import { toCycloneDX, parseLockfile } from "../src/sbom.js";
 import { renderReport } from "../src/report.js";
 
@@ -54,4 +54,21 @@ test("report shows the build, escaped, or says it is unknown", () => {
   // Hostile tag stays inside a longer-fenced code span, with the table pipe escaped.
   assert.match(md, /tag `` v1`\\\|<b> ``/);
   assert.match(renderReport(base), /unknown \(not a git checkout\)/);
+});
+
+test("findGit never picks a git binary from the scanned folder or a relative PATH entry", () => {
+  const dir = tmp();
+  try {
+    const exe = process.platform === "win32" ? "git.exe" : "git";
+    writeFileSync(join(dir, exe), "planted");
+    const real = findGit(dir);
+    assert.ok(real, "git is installed");
+    const hostilePath = [dir, ".", process.env.PATH].join(delimiter);
+    const found = findGit(dir, hostilePath);
+    assert.equal(found, real);
+    assert.notEqual(dirname(found), dir);
+    assert.equal(findGit(dir, [dir, "."].join(delimiter)), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
