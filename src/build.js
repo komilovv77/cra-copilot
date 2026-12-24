@@ -15,18 +15,35 @@ function checkoutRoot(dir) {
   return top;
 }
 
+// Roots we never trust, in lexical and resolved form (symlinks can point either way).
+function untrustedRoots(scannedDir) {
+  const scanned = resolve(scannedDir);
+  const roots = [scanned, real(scanned), process.cwd(), real(process.cwd())];
+  roots.push(checkoutRoot(scanned), checkoutRoot(real(scanned)));
+  return [...new Set(roots)];
+}
+
+// A PATH entry is usable only if neither it, nor its resolved form, is under node_modules or an untrusted root.
+function trustedEntry(entry, roots) {
+  if (!entry || !isAbsolute(entry)) return false;
+  return [resolve(entry), real(entry)].every((p) => !p.split(sep).includes("node_modules") && !roots.some((r) => inside(p, r)));
+}
+
+export function trustedPath(scannedDir, pathEnv = process.env.PATH ?? "") {
+  const roots = untrustedRoots(scannedDir);
+  return pathEnv.split(delimiter).filter((e) => trustedEntry(e, roots)).join(delimiter);
+}
+
+// Returns the resolved path of a git binary that is not inside the checkout, or null.
 export function findGit(scannedDir, pathEnv = process.env.PATH ?? "") {
-  const scanned = real(scannedDir);
-  const untrusted = [scanned, checkoutRoot(scanned), real(process.cwd())];
+  const roots = untrustedRoots(scannedDir);
   const name = process.platform === "win32" ? "git.exe" : "git";
   for (const entry of pathEnv.split(delimiter)) {
-    if (!entry || !isAbsolute(entry)) continue;
-    if (resolve(entry).split(sep).includes("node_modules")) continue;
+    if (!trustedEntry(entry, roots)) continue;
     const candidate = join(entry, name);
     if (!existsSync(candidate)) continue;
-    const exe = real(candidate);
-    if (untrusted.some((root) => inside(exe, root))) continue;
-    return candidate;
+    const exe = real(candidate); // run the resolved target, never a path an attacker could re-point
+    if (!roots.some((r) => inside(exe, r)) && !exe.split(sep).includes("node_modules")) return exe;
   }
   return null;
 }
@@ -39,6 +56,7 @@ const git = (dir, ...args) => {
   if (!exe) return "";
   const env = { GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0", GIT_ALLOW_PROTOCOL: "" };
   for (const k of ENV_KEYS) if (process.env[k] !== undefined) env[k] = process.env[k];
+  env.PATH = trustedPath(dir);
   try {
     // Run from a neutral cwd and point git at the folder with -C; harden against a hostile .git/config.
     return execFileSync(exe, ["-c", "safe.bareRepository=explicit", "-c", "core.fsmonitor=false", "-C", dir, ...args], {

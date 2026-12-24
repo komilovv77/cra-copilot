@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { getBuildInfo, findGit } from "../src/build.js";
+import { getBuildInfo, findGit, trustedPath } from "../src/build.js";
 import { toCycloneDX, parseLockfile } from "../src/sbom.js";
 import { renderReport } from "../src/report.js";
 
@@ -89,5 +89,29 @@ test("findGit ignores node_modules/.bin and the checkout root above the scanned 
     assert.equal(findGit(join(root, "sub"), [bin, root].join(delimiter)), null);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("findGit rejects a PATH entry that is a symlink into the checkout, and trustedPath drops untrusted entries", () => {
+  const root = tmp();
+  const outside = tmp();
+  try {
+    const exe = process.platform === "win32" ? "git.exe" : "git";
+    mkdirSync(join(root, ".git"));
+    mkdirSync(join(root, "tools"));
+    writeFileSync(join(root, "tools", exe), "planted");
+    const link = join(outside, "looks-safe");
+    let linked = true;
+    try { symlinkSync(join(root, "tools"), link, "junction"); } catch { linked = false; } // symlinks may need privileges on Windows
+    const p = [join(root, "tools"), linked ? link : "", process.env.PATH].join(delimiter);
+    const found = findGit(root, p);
+    assert.ok(found);
+    assert.ok(!found.startsWith(root), "must not run anything from the checkout");
+    const kept = trustedPath(root, p).split(delimiter);
+    assert.ok(!kept.includes(join(root, "tools")));
+    if (linked) assert.ok(!kept.includes(link));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   }
 });
