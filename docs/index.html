@@ -209,12 +209,12 @@
       <h1>Cyber Resilience Act evidence, from one command.</h1>
       <p class="lede">CRA Copilot reads your npm project and writes the vulnerability-handling evidence the EU now asks for: an SBOM, known and actively exploited vulnerabilities, whether your code reaches them, and a report you can hand to an auditor.</p>
       <div class="cmd">
-        <code id="cmd">npx github:komilovv77/cra-copilot#v0.1.4 .</code>
+        <code id="cmd">npx github:komilovv77/cra-copilot#v0.2.0 .</code>
         <button class="btn btn-primary" type="button" data-copy="cmd">Copy</button>
       </div>
       <div class="hero-links">
         <a class="btn btn-quiet" href="https://github.com/komilovv77/cra-copilot">View source on GitHub</a>
-        <a class="btn btn-quiet" href="https://github.com/komilovv77/cra-copilot/blob/v0.1.4/examples/vulnerable-app/cra-report/cra-report.md">Read a sample report</a>
+        <a class="btn btn-quiet" href="https://github.com/komilovv77/cra-copilot/blob/v0.2.0/examples/vulnerable-app/cra-report/cra-report.md">Read a sample report</a>
       </div>
     </div>
 
@@ -222,8 +222,8 @@
       <div class="term" role="img" aria-label="Terminal output of a CRA Copilot scan: 4 components, 30 known vulnerabilities, 0 actively exploited, report written, build failed on high severity findings.">
         <div class="term-bar"><i></i><i></i><i></i><span>examples/vulnerable-app</span></div>
         <div class="term-body" id="term">
-          <p class="t-cmd">npx github:komilovv77/cra-copilot#v0.1.4 . --fail-on high</p>
-          <p class="t-dim">cra-copilot 0.1.4: scanning ./vulnerable-app</p>
+          <p class="t-cmd">npx github:komilovv77/cra-copilot#v0.2.0 . --fail-on high</p>
+          <p class="t-dim">cra-copilot 0.2.0: scanning ./vulnerable-app</p>
           <p>  SBOM: <span class="t-ok">4 components</span></p>
           <p>  OSV: <span class="t-warn">30 known vulnerabilities</span>, 0 actively exploited</p>
           <p>  Wrote ./cra-report/cra-report.md</p>
@@ -261,7 +261,7 @@
       <h2>Five steps, one run.</h2>
       <p class="intro">Each run goes from your lockfile to a finished report. Only the AI step needs an API key; everything else uses free, open data.</p>
       <ol class="pipeline">
-        <li><h3>Inventory</h3><p>Builds a CycloneDX 1.5 SBOM from <code>package-lock.json</code>, with hashes, licenses and dependency scope.</p></li>
+        <li><h3>Inventory</h3><p>Builds a CycloneDX 1.5 SBOM from <code>package-lock.json</code> or <code>pnpm-lock.yaml</code>, with hashes and dependency scope.</p></li>
         <li><h3>Scan</h3><p>Checks every component against OSV.dev and records severity and the version that fixes it.</p></li>
         <li><h3>Exploited check</h3><p>Matches findings against the CISA catalogue of vulnerabilities attackers use right now.</p></li>
         <li><h3>Reachability</h3><p>Finds where your code imports each vulnerable package. Claude can then read the advisory and the code and explain whether the flaw is reachable.</p></li>
@@ -315,14 +315,14 @@
   <section id="use">
     <div class="wrap">
       <h2>Use it on your project.</h2>
-      <p class="intro">Requires Node 20 or later and a <code>package-lock.json</code>. AI triage is optional: set <code>ANTHROPIC_API_KEY</code> to turn it on.</p>
+      <p class="intro">Requires Node 20 or later and a <code>package-lock.json</code> or <code>pnpm-lock.yaml</code>. AI triage is optional: set <code>ANTHROPIC_API_KEY</code> to turn it on.</p>
       <div class="usage">
         <div>
           <h3>On your computer</h3>
           <p>Run it in the project folder. The report lands in <code>cra-report/</code>.</p>
           <div class="code">
             <button class="btn copy" type="button" data-copy="cli">Copy</button>
-<pre id="cli">npx github:komilovv77/cra-copilot#v0.1.4 . --fail-on high</pre>
+<pre id="cli">npx github:komilovv77/cra-copilot#v0.2.0 . --fail-on high</pre>
           </div>
         </div>
         <div>
@@ -331,7 +331,7 @@
           <div class="code">
             <button class="btn copy" type="button" data-copy="action">Copy</button>
 <pre id="action"><span class="k">- uses:</span> <span class="s">actions/checkout@v4</span>
-<span class="k">- uses:</span> <span class="s">komilovv77/cra-copilot@v0.1.4</span>
+<span class="k">- uses:</span> <span class="s">komilovv77/cra-copilot@v0.2.0</span>
   <span class="k">with:</span>
     <span class="k">fail-on:</span> <span class="s">high</span>
     <span class="c"># optional, enables AI triage</span>

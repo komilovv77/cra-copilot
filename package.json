@@ -1,6 +1,6 @@
 {
   "name": "cra-copilot",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "AI-assisted EU Cyber Resilience Act (CRA) readiness for npm projects: CycloneDX SBOM, OSV vulnerability scan, CISA KEV check, Claude-powered reachability triage, and a CRA report.",
   "type": "module",
   "bin": {
@@ -32,6 +32,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0"
+    "@anthropic-ai/sdk": "^1.23.0",
+    "yaml": "^2.9.1"
   }
 }

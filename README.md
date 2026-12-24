@@ -4,7 +4,7 @@
 
 **AI-assisted EU Cyber Resilience Act readiness for npm projects.** One command (or one GitHub Action step) produces the vulnerability-handling evidence the CRA asks software manufacturers for:
 
-- 📦 **SBOM**: a CycloneDX 1.5 software bill of materials from your `package-lock.json`, with hashes and licenses (CRA Annex I, Part II (1)).
+- 📦 **SBOM**: a CycloneDX 1.5 software bill of materials from your `package-lock.json` or `pnpm-lock.yaml`, with hashes (and licenses for npm) (CRA Annex I, Part II (1)).
 - 🔍 **Vulnerability scan**: every component checked against [OSV.dev](https://osv.dev) (GitHub advisories, npm, and more).
 - 🚨 **Actively exploited check**: findings matched against the [CISA KEV catalogue](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), flagged with the CRA Article 14 reporting deadlines (24 h / 72 h / 14 days).
 - 🧠 **AI reachability triage**: static import analysis finds where each vulnerable package is used, then Claude reads the advisory and the code around it and decides whether the vulnerable function is actually *reachable*. Fewer false alarms, and a written reason for each decision.
@@ -75,7 +75,8 @@ AI failures never break the scan: they turn into `uncertain` with a note to revi
 
 ## Limitations
 
-- npm only (lockfile v2/v3). pnpm, Yarn, and other ecosystems are not supported yet.
+- npm (lockfile v2/v3) and pnpm (lockfile v6/v9). If both lockfiles exist, `package-lock.json` is used. Yarn and other ecosystems are not supported yet.
+- pnpm lockfiles don't record licenses, so the SBOM has none for pnpm projects. Git, tarball and `file:` dependencies are left out.
 - Reachability is a triage aid, not proof. Dynamic imports with computed names, and use through a transitive parent, are not traced.
 - The report is engineering evidence for CRA conformity work, not legal advice.
 

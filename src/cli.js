@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } fr
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { parseLockfile, toCycloneDX } from "./sbom.js";
+import { parsePnpmLock } from "./pnpm.js";
 import { scanComponents, loadKev, markKev, shouldFail, SEVERITY_RANK } from "./osv.js";
 import { listSourceFiles, findUsages, excerpts, staticVerdict } from "./reach.js";
 import { aiTriage, DEFAULT_MODEL } from "./triage.js";
@@ -27,6 +28,11 @@ Options:
   -h, --help         Show this help
 
 Writes sbom.cdx.json, findings.json and cra-report.md to the output directory.`;
+
+function readPackageJson(dir) {
+  const p = join(dir, "package.json");
+  return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {};
+}
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -53,11 +59,15 @@ async function main() {
   const useAi = values["no-ai"] ? false : (values.ai ?? Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN));
 
   const dir = resolve(positionals[0] ?? ".");
-  const lockPath = join(dir, "package-lock.json");
-  if (!existsSync(lockPath)) throw new Error(`no package-lock.json in ${dir}`);
+  const npmLock = join(dir, "package-lock.json");
+  const pnpmLock = join(dir, "pnpm-lock.yaml");
+  if (!existsSync(npmLock) && !existsSync(pnpmLock)) throw new Error(`no package-lock.json or pnpm-lock.yaml in ${dir}`);
 
   console.log(`cra-copilot ${VERSION}: scanning ${dir}`);
-  const inventory = parseLockfile(JSON.parse(readFileSync(lockPath, "utf8")));
+  // package-lock.json wins when both exist.
+  const inventory = existsSync(npmLock)
+    ? parseLockfile(JSON.parse(readFileSync(npmLock, "utf8")))
+    : parsePnpmLock(readFileSync(pnpmLock, "utf8"), readPackageJson(dir));
   const build = getBuildInfo(dir);
   console.log(`  SBOM: ${inventory.components.length} components`);
   if (build) console.log(`  Build: ${[build.tag && `tag ${build.tag}`, build.commit && `commit ${build.commit.slice(0, 12)}`].filter(Boolean).join(", ")}`);
