@@ -74,7 +74,7 @@ async function main() {
   const inventory = {
     project: parsed[0].project,
     components: mergeComponents(parsed.flatMap((p) => p.components)),
-    unscanned: parsed.flatMap((p) => p.unscanned ?? []),
+    unscanned: parsed.flatMap((p) => p.unscanned),
   };
   for (const u of inventory.unscanned) console.warn(`  warning: not scanned, no version in lockfile: ${JSON.stringify(u.key)}${u.local ? " (local folder)" : ""}`);
   const build = getBuildInfo(dir);

@@ -77,6 +77,7 @@ AI failures never break the scan: they turn into `uncertain` with a note to revi
 
 - npm (lockfile v2/v3) and pnpm (lockfile v6/v9). If both lockfiles exist, both are scanned and merged. Yarn and other ecosystems are not supported yet.
 - pnpm lockfiles don't record licenses, so the SBOM has none for pnpm projects. Packages with no version in the lockfile (such as `file:` folders) are listed as not scanned; if one is third-party, `--fail-on` fails.
+- The scan trusts what the lockfile says. It does not download packages to check that a git or tarball dependency really is the version it claims, so review lockfile changes in pull requests.
 - Reachability is a triage aid, not proof. Dynamic imports with computed names, and use through a transitive parent, are not traced.
 - The report is engineering evidence for CRA conformity work, not legal advice.
 

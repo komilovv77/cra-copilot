@@ -15,9 +15,16 @@ export function parseLockfile(lock) {
   );
 
   const byPurl = new Map();
+  const unscanned = [];
   for (const [path, pkg] of Object.entries(lock.packages)) {
-    if (path === "" || !pkg.version || pkg.link) continue;
-    const name = pkg.name ?? path.slice(path.lastIndexOf("node_modules/") + "node_modules/".length);
+    if (path === "" || pkg.link) continue;
+    // Entries outside node_modules are the project's own workspace folders.
+    const at = path.lastIndexOf("node_modules/");
+    const name = pkg.name ?? (at < 0 ? path.split("/").pop() : path.slice(at + "node_modules/".length));
+    if (!pkg.version) {
+      if (at >= 0) unscanned.push({ name, key: path, local: false });
+      continue;
+    }
     const purl = toPurl(name, pkg.version);
     const direct = path === `node_modules/${name}` && directNames.has(name);
     const existing = byPurl.get(purl);
@@ -39,6 +46,7 @@ export function parseLockfile(lock) {
   return {
     project: { name: root.name ?? lock.name ?? "unnamed", version: root.version ?? lock.version ?? "0.0.0" },
     components: [...byPurl.values()].sort((a, b) => a.purl.localeCompare(b.purl)),
+    unscanned,
   };
 }
 

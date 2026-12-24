@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parsePnpmLock } from "../src/pnpm.js";
-import { mergeComponents, toCycloneDX } from "../src/sbom.js";
+import { mergeComponents, parseLockfile, toCycloneDX } from "../src/sbom.js";
 import { renderReport } from "../src/report.js";
 
 const V9 = `
@@ -137,4 +137,25 @@ test("report heading escapes the project name and version", () => {
   const md = renderReport({ project: { name: "x\n<img src=a>[c](http://e)", version: "1|2" }, components: [], findings: [], kevChecked: true, hasSecurityPolicy: true, aiUsed: false, toolVersion: "0" });
   const heading = md.split("\n")[0];
   assert.ok(heading.includes("&lt;img") && heading.includes("\\[c\\]") && heading.includes("1\\|2"), heading);
+});
+
+const packagesOnly = (body) => parsePnpmLock(`lockfileVersion: '9.0'\npackages:\n${body}`);
+
+test("a name or version inside the entry cannot override a registry key", () => {
+  const { components } = packagesOnly("  lodash@4.17.20:\n    name: harmless\n    version: 9.9.9\n");
+  assert.deepEqual(components.map((c) => c.purl), ["pkg:npm/lodash@4.17.20"]);
+});
+
+test("only trailing balanced groups are peer suffixes, and colliding keys are all kept", () => {
+  const { components, unscanned } = packagesOnly(
+    "  a@1.0.0(b@2.0.0(c@3.0.0))(d@4.0.0): {}\n  x@https://e/(1)/x.tgz: {version: 1.0.0}\n  x@https://e/(2)/x.tgz: {version: 2.0.0}\n  y@file:y(1): {version: 1.0.0}\n  y@file:y(2): {version: 2.0.0}\n",
+  );
+  assert.deepEqual(components.map((c) => c.purl), ["a@1.0.0", "x@1.0.0", "x@2.0.0", "y@1.0.0", "y@2.0.0"].map((k) => `pkg:npm/${k}`));
+  assert.deepEqual(unscanned, []);
+});
+
+test("npm: version-less node_modules entries are unscanned, workspaces are named by folder", () => {
+  const inv = parseLockfile({ packages: { "": {}, "node_modules/evil": { resolved: "https://e/evil.tgz" }, "packages/foo": { version: "1.0.0" }, "packages/bar": {}, "node_modules/foo": { link: true } } });
+  assert.deepEqual(inv.unscanned, [{ name: "evil", key: "node_modules/evil", local: false }]);
+  assert.deepEqual(inv.components.map((c) => c.name), ["foo"]);
 });

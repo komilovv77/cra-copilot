@@ -1,6 +1,6 @@
 {
   "name": "cra-copilot",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "AI-assisted EU Cyber Resilience Act (CRA) readiness for npm projects: CycloneDX SBOM, OSV vulnerability scan, CISA KEV check, Claude-powered reachability triage, and a CRA report.",
   "type": "module",
   "bin": {

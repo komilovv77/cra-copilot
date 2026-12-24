@@ -4,15 +4,32 @@ import { mergeComponents, toPurl } from "./sbom.js";
 const SEMVER = /^\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]+)?$/;
 
 // "/@scope/name@1.0.0(peer@2)" -> "@scope/name@1.0.0"
-const baseKey = (raw) => String(raw).replace(/^\//, "").replace(/\(.*$/, "");
+// Only balanced groups at the very end are peers; a "(" elsewhere is part of the key.
+function baseKey(raw) {
+  let key = String(raw).replace(/^\//, "");
+  while (key.endsWith(")")) {
+    let i = key.length;
+    let depth = 0;
+    do {
+      i--;
+      if (key[i] === ")") depth++;
+      else if (key[i] === "(") depth--;
+    } while (depth && i > 0);
+    if (depth || i === 0) break;
+    key = key.slice(0, i);
+  }
+  return key;
+}
 
 // Name and version of a packages entry. Git and tarball packages have a URL in the key and their
 // version (and in v6 their name) in the entry itself. version is undefined when neither has one.
 function identify(key, meta) {
   const at = key.indexOf("@", 1);
   const spec = at > 0 ? key.slice(at + 1) : "";
-  const version = [spec, String(meta?.version ?? "")].find((v) => SEMVER.test(v));
-  return { name: String(meta?.name ?? (at > 0 ? key.slice(0, at) : key)), version };
+  // The key decides what pnpm installs, so a name or version in the entry must never override it.
+  if (SEMVER.test(spec)) return { name: key.slice(0, at), version: spec };
+  const version = String(meta?.version ?? "");
+  return { name: at > 0 ? key.slice(0, at) : String(meta?.name ?? key), version: SEMVER.test(version) ? version : undefined };
 }
 
 // pnpm-lock.yaml (lockfile v6 or v9) -> the same shape parseLockfile returns for npm, plus
@@ -24,7 +41,9 @@ export function parsePnpmLock(text, pkgJson = {}) {
     throw new Error(`Unsupported pnpm-lock.yaml (lockfileVersion ${lock?.lockfileVersion ?? "missing"}): only 6.x and 9.x are supported.`);
   }
 
-  const packages = new Map(Object.entries(lock.packages ?? {}).map(([raw, meta]) => [baseKey(raw), meta]));
+  // A list, not a Map: entries whose keys collide must all be checked.
+  const packages = Object.entries(lock.packages ?? {}).map(([raw, meta]) => [baseKey(raw), meta]);
+  const keys = new Set(packages.map(([key]) => key));
   // v9 keeps the dependency graph in snapshots, v6 in packages. One package can have several
   // entries there, one per set of peers.
   const graph = new Map();
@@ -33,7 +52,7 @@ export function parsePnpmLock(text, pkgJson = {}) {
     graph.set(key, [...(graph.get(key) ?? []), node ?? {}]);
   }
   // A dependency value is a version, a URL, or a full key (aliases, v6 git). link: values match nothing.
-  const resolveDep = (name, value) => [baseKey(`${name}@${value}`), baseKey(value)].find((k) => packages.has(k));
+  const resolveDep = (name, value) => [baseKey(`${name}@${value}`), baseKey(value)].find((k) => keys.has(k));
 
   const direct = new Set();
   const prod = new Set();
