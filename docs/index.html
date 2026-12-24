@@ -209,12 +209,12 @@
       <h1>Cyber Resilience Act evidence, from one command.</h1>
       <p class="lede">CRA Copilot reads your npm project and writes the vulnerability-handling evidence the EU now asks for: an SBOM, known and actively exploited vulnerabilities, whether your code reaches them, and a report you can hand to an auditor.</p>
       <div class="cmd">
-        <code id="cmd">npx github:komilovv77/cra-copilot#v0.1.0 .</code>
+        <code id="cmd">npx github:komilovv77/cra-copilot#v0.1.1 .</code>
         <button class="btn btn-primary" type="button" data-copy="cmd">Copy</button>
       </div>
       <div class="hero-links">
         <a class="btn btn-quiet" href="https://github.com/komilovv77/cra-copilot">View source on GitHub</a>
-        <a class="btn btn-quiet" href="https://github.com/komilovv77/cra-copilot/blob/v0.1.0/examples/vulnerable-app/cra-report/cra-report.md">Read a sample report</a>
+        <a class="btn btn-quiet" href="https://github.com/komilovv77/cra-copilot/blob/v0.1.1/examples/vulnerable-app/cra-report/cra-report.md">Read a sample report</a>
       </div>
     </div>
 
@@ -222,8 +222,8 @@
       <div class="term" role="img" aria-label="Terminal output of a CRA Copilot scan: 4 components, 30 known vulnerabilities, 0 actively exploited, report written, build failed on high severity findings.">
         <div class="term-bar"><i></i><i></i><i></i><span>examples/vulnerable-app</span></div>
         <div class="term-body" id="term">
-          <p class="t-cmd">npx github:komilovv77/cra-copilot#v0.1.0 . --fail-on high</p>
-          <p class="t-dim">cra-copilot 0.1.0: scanning ./vulnerable-app</p>
+          <p class="t-cmd">npx github:komilovv77/cra-copilot#v0.1.1 . --fail-on high</p>
+          <p class="t-dim">cra-copilot 0.1.1: scanning ./vulnerable-app</p>
           <p>  SBOM: <span class="t-ok">4 components</span></p>
           <p>  OSV: <span class="t-warn">30 known vulnerabilities</span>, 0 actively exploited</p>
           <p>  Wrote ./cra-report/cra-report.md</p>
@@ -322,7 +322,7 @@
           <p>Run it in the project folder. The report lands in <code>cra-report/</code>.</p>
           <div class="code">
             <button class="btn copy" type="button" data-copy="cli">Copy</button>
-<pre id="cli">npx github:komilovv77/cra-copilot#v0.1.0 . --fail-on high</pre>
+<pre id="cli">npx github:komilovv77/cra-copilot#v0.1.1 . --fail-on high</pre>
           </div>
         </div>
         <div>
@@ -331,7 +331,7 @@
           <div class="code">
             <button class="btn copy" type="button" data-copy="action">Copy</button>
 <pre id="action"><span class="k">- uses:</span> <span class="s">actions/checkout@v4</span>
-<span class="k">- uses:</span> <span class="s">komilovv77/cra-copilot@v0.1.0</span>
+<span class="k">- uses:</span> <span class="s">komilovv77/cra-copilot@v0.1.1</span>
   <span class="k">with:</span>
     <span class="k">fail-on:</span> <span class="s">high</span>
     <span class="c"># optional, enables AI triage</span>

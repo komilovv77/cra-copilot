@@ -54,7 +54,7 @@ function toHash(integrity) {
   return { alg, content: Buffer.from(m[2], "base64").toString("hex") };
 }
 
-export function toCycloneDX({ project, components }, toolVersion) {
+export function toCycloneDX({ project, components }, toolVersion, build = null) {
   return {
     bomFormat: "CycloneDX",
     specVersion: "1.5",
@@ -63,7 +63,19 @@ export function toCycloneDX({ project, components }, toolVersion) {
     metadata: {
       timestamp: new Date().toISOString(),
       tools: { components: [{ type: "application", name: "cra-copilot", version: toolVersion }] },
-      component: { type: "application", "bom-ref": toPurl(project.name, project.version), name: project.name, version: project.version },
+      component: {
+        type: "application",
+        "bom-ref": toPurl(project.name, project.version),
+        name: project.name,
+        version: project.version,
+        // Ties this SBOM to the exact build it was made from.
+        ...(build && {
+          properties: [
+            ...(build.commit ? [{ name: "git:commit", value: build.commit }] : []),
+            ...(build.tag ? [{ name: "git:tag", value: build.tag }] : []),
+          ],
+        }),
+      },
     },
     components: components.map((c) => {
       const hash = toHash(c.integrity);

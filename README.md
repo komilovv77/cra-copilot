@@ -24,6 +24,8 @@ Output goes to `cra-report/`:
 | `findings.json` | Machine-readable findings with severity, fix versions, KEV status, and reachability verdict |
 | `cra-report.md` | Human-readable CRA report ([example](examples/vulnerable-app/cra-report/cra-report.md)) |
 
+Each report and SBOM is stamped with the **git commit and tag** it was made from (`Build scanned` in the report, `git:commit` and `git:tag` properties in the SBOM). Months later you can show what was known about that exact release. Run the scan on a tag checkout, and keep the files with the release: `actions/upload-artifact` keeps them for at most 90 days, so for the long term, attach `cra-report/` to the GitHub Release or archive it yourself.
+
 To turn on AI triage, set `ANTHROPIC_API_KEY` (or sign in with `ant auth login` and pass `--ai`).
 
 ### Options

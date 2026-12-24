@@ -13,6 +13,7 @@ const code = (s) => {
   const fence = "`".repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((r) => r.length)) + 1);
   return `${fence} ${text} ${fence}`;
 };
+const buildLabel = (b) => (b ? [b.tag && `tag ${code(b.tag)}`, b.commit && `commit ${code(b.commit.slice(0, 12))}`].filter(Boolean).join(", ") : "unknown (not a git checkout)");
 const VERDICT_LABEL = {
   reachable: "🔴 reachable",
   imported: "🟠 imported",
@@ -22,7 +23,7 @@ const VERDICT_LABEL = {
   not_reachable: "🟢 not reachable",
 };
 
-export function renderReport({ project, components, findings, kevChecked, hasSecurityPolicy, aiUsed, toolVersion }) {
+export function renderReport({ project, components, findings, kevChecked, hasSecurityPolicy, aiUsed, toolVersion, build = null }) {
   const sorted = [...findings].sort(
     (a, b) => Number(b.kev) - Number(a.kev) || SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.package.localeCompare(b.package),
   );
@@ -39,6 +40,7 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
     "",
     "| Metric | Value |",
     "|---|---|",
+    `| Build scanned | ${buildLabel(build)} |`,
     `| Components in SBOM | ${components.length} (${direct} direct, ${components.length - direct} transitive) |`,
     `| Known vulnerabilities | ${findings.length} |`,
     `| Critical / High / Moderate / Low | ${["CRITICAL", "HIGH", "MODERATE", "LOW"].map((s) => count((f) => f.severity === s)).join(" / ")} |`,

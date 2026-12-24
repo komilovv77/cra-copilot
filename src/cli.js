@@ -7,6 +7,7 @@ import { scanComponents, loadKev, markKev, shouldFail, SEVERITY_RANK } from "./o
 import { listSourceFiles, findUsages, excerpts, staticVerdict } from "./reach.js";
 import { aiTriage, DEFAULT_MODEL } from "./triage.js";
 import { renderReport } from "./report.js";
+import { getBuildInfo } from "./build.js";
 
 const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -57,7 +58,9 @@ async function main() {
 
   console.log(`cra-copilot ${VERSION}: scanning ${dir}`);
   const inventory = parseLockfile(JSON.parse(readFileSync(lockPath, "utf8")));
+  const build = getBuildInfo(dir);
   console.log(`  SBOM: ${inventory.components.length} components`);
+  if (build) console.log(`  Build: ${[build.tag && `tag ${build.tag}`, build.commit && `commit ${build.commit.slice(0, 12)}`].filter(Boolean).join(", ")}`);
 
   const [findings, kev] = await Promise.all([scanComponents(inventory.components), loadKev()]);
   markKev(findings, kev);
@@ -78,7 +81,7 @@ async function main() {
 
   const out = resolve(values.out);
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "sbom.cdx.json"), JSON.stringify(toCycloneDX(inventory, VERSION), null, 2));
+  writeFileSync(join(out, "sbom.cdx.json"), JSON.stringify(toCycloneDX(inventory, VERSION, build), null, 2));
   writeFileSync(join(out, "findings.json"), JSON.stringify(findings.map(({ details, ...f }) => f), null, 2));
   const report = renderReport({
     ...inventory,
@@ -87,6 +90,7 @@ async function main() {
     hasSecurityPolicy: ["SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md"].some((p) => existsSync(join(dir, p))),
     aiUsed: aiCalls > 0,
     toolVersion: VERSION,
+    build,
   });
   writeFileSync(join(out, "cra-report.md"), report);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
