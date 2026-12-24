@@ -1,5 +1,7 @@
 # CRA Copilot
 
+[![CI](https://github.com/komilovv77/cra-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/komilovv77/cra-copilot/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/komilovv77/cra-copilot)](https://github.com/komilovv77/cra-copilot/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **AI-assisted EU Cyber Resilience Act readiness for npm projects.** One command (or one GitHub Action step) produces the vulnerability-handling evidence the CRA asks software manufacturers for:
 
 - 📦 **SBOM**: a CycloneDX 1.5 software bill of materials from your `package-lock.json`, with hashes and licenses (CRA Annex I, Part II (1)).
