@@ -159,3 +159,15 @@ test("npm: version-less node_modules entries are unscanned, workspaces are named
   assert.deepEqual(inv.unscanned, [{ name: "evil", key: "node_modules/evil", local: false }]);
   assert.deepEqual(inv.components.map((c) => c.name), ["foo"]);
 });
+
+test("v6 SSH git keys take their name from the entry; a disagreeing name is unscanned", () => {
+  const { components, unscanned } = packagesOnly(
+    "  git@example.com+org/repo/abc: {name: lodash, version: 4.17.20}\n  a@https://e/a.tgz: {name: b, version: 1.0.0}\n",
+  );
+  assert.deepEqual(components.map((c) => c.purl), ["pkg:npm/lodash@4.17.20"]);
+  assert.deepEqual(unscanned.map((u) => u.key), ["a@https://e/a.tgz"]);
+});
+
+test("npm: an invalid version is unscanned", () => {
+  assert.equal(parseLockfile({ packages: { "node_modules/x": { version: "latest" } } }).unscanned.length, 1);
+});

@@ -1,7 +1,5 @@
 import { parse } from "yaml";
-import { mergeComponents, toPurl } from "./sbom.js";
-
-const SEMVER = /^\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]+)?$/;
+import { mergeComponents, SEMVER, toPurl } from "./sbom.js";
 
 // "/@scope/name@1.0.0(peer@2)" -> "@scope/name@1.0.0"
 // Only balanced groups at the very end are peers; a "(" elsewhere is part of the key.
@@ -28,8 +26,12 @@ function identify(key, meta) {
   const spec = at > 0 ? key.slice(at + 1) : "";
   // The key decides what pnpm installs, so a name or version in the entry must never override it.
   if (SEMVER.test(spec)) return { name: key.slice(0, at), version: spec };
+  // "name@https://..." names the package; in "git@host+org/repo/sha" (v6 over SSH) the "@" does not.
+  const keyName = /^(https?|git|git\+\w+|file):/.test(spec) ? key.slice(0, at) : undefined;
+  const name = keyName ?? meta?.name;
   const version = String(meta?.version ?? "");
-  return { name: at > 0 ? key.slice(0, at) : String(meta?.name ?? key), version: SEMVER.test(version) ? version : undefined };
+  const known = name && SEMVER.test(version) && (!keyName || !meta?.name || meta.name === keyName);
+  return { name: String(name ?? key), version: known ? version : undefined };
 }
 
 // pnpm-lock.yaml (lockfile v6 or v9) -> the same shape parseLockfile returns for npm, plus

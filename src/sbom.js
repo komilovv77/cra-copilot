@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+export const SEMVER = /^\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]+)?$/;
+
 // Turns an npm lockfile (v2/v3) into a flat, de-duplicated component list.
 export function parseLockfile(lock) {
   if (!lock.packages) {
@@ -21,7 +23,7 @@ export function parseLockfile(lock) {
     // Entries outside node_modules are the project's own workspace folders.
     const at = path.lastIndexOf("node_modules/");
     const name = pkg.name ?? (at < 0 ? path.split("/").pop() : path.slice(at + "node_modules/".length));
-    if (!pkg.version) {
+    if (!SEMVER.test(pkg.version ?? "")) {
       if (at >= 0) unscanned.push({ name, key: path, local: false });
       continue;
     }
