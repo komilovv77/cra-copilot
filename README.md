@@ -33,9 +33,14 @@ Each report and SBOM is stamped with the **git commit and tag** it was made from
 For these, first make a CycloneDX JSON SBOM with a free tool such as [Syft](https://github.com/anchore/syft), then pass it in. No lockfile is needed:
 
 ```bash
-syft dir:./my-project -o cyclonedx-json=sbom.json
+syft dir:./my-project --source-name my-project --source-version 1.0.0 \
+  --select-catalogers "-github-actions" -o cyclonedx-json=sbom.json
 npx github:komilovv77/cra-copilot ./my-project --sbom sbom.json
 ```
+
+The name and version go into the report title. `--select-catalogers "-github-actions"` leaves out your CI actions, which this tool can't check.
+
+> **Python: pin your versions first.** Syft silently skips packages without an exact version (`requests>=2.0`, `pyyaml`), so their vulnerabilities would be missing from the report. Inside the project's virtual environment, run `pip freeze > requirements-frozen.txt` in the project folder, then run Syft.
 
 You get the vulnerability scan, the exploited check and the report. Import analysis and AI triage cover JavaScript only, so findings in other languages are marked `not analyzed` and need a check by hand. If the folder also has an npm or pnpm lockfile, both are scanned.
 

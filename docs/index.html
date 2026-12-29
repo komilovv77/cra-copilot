@@ -162,10 +162,10 @@
         </div>
         <div class="wide">
           <h3>Python, Java, PHP, Go, Rust, .NET, Ruby</h3>
-          <p>Make an SBOM with a free tool such as <a href="https://github.com/anchore/syft">Syft</a>, then scan it. Findings in these languages are not traced to your code, so check that part by hand.</p>
+          <p>Make an SBOM with a free tool such as <a href="https://github.com/anchore/syft">Syft</a>, then scan it. Findings in these languages are not traced to your code, so check that part by hand. For Python, first run <code>pip freeze &gt; requirements-frozen.txt</code> in the project's virtual environment: Syft silently skips packages without an exact version.</p>
           <div class="code">
             <button class="btn copy" type="button" data-copy="sbom">Copy</button>
-<pre id="sbom">syft dir:. -o cyclonedx-json=sbom.json
+<pre id="sbom">syft dir:. --source-name my-app --source-version 1.0.0 --select-catalogers "-github-actions" -o cyclonedx-json=sbom.json
 npx github:komilovv77/cra-copilot#v0.3.0 . --sbom sbom.json</pre>
           </div>
         </div>
