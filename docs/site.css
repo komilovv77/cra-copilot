@@ -194,8 +194,5 @@ footer p { margin: 0; max-width: 60ch; }
 .terms dt { font-weight: 700; }
 .terms dd { margin: 0; color: var(--ink-soft); max-width: 62ch; }
 .steps3 { grid-template-columns: repeat(3, 1fr); }
-.price { font: 700 clamp(44px, 6vw, 64px)/1 var(--display); letter-spacing: -0.035em; margin: 0 0 12px; }
-.price-row { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
-.price-row p { max-width: 48ch; }
-@media (max-width: 920px) { .price-row { grid-template-columns: 1fr; gap: 32px; } .steps3 { grid-template-columns: 1fr; } }
+@media (max-width: 920px) { .steps3 { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .terms > div { grid-template-columns: 1fr; } }
