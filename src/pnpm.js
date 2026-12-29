@@ -56,15 +56,15 @@ export function parsePnpmLock(text, pkgJson = {}) {
   // A dependency value is a version, a URL, or a full key (aliases, v6 git). link: values match nothing.
   const resolveDep = (name, value) => [baseKey(`${name}@${value}`), baseKey(value)].find((k) => keys.has(k));
 
-  const direct = new Set();
+  const direct = new Map(); // key -> where the project's own code can import it, see parseLockfile
   const prod = new Set();
   const stack = [];
-  for (const imp of Object.values(lock.importers ?? { ".": lock })) {
+  for (const [folder, imp] of Object.entries(lock.importers ?? { ".": lock })) {
     for (const field of ["dependencies", "optionalDependencies", "devDependencies"]) {
       for (const [name, entry] of Object.entries(imp?.[field] ?? {})) {
         const key = resolveDep(name, entry?.version ?? entry);
         if (!key) continue;
-        direct.add(key);
+        direct.set(key, [...(direct.get(key) ?? []), { as: name, root: folder === "." ? "" : folder }]);
         if (field !== "devDependencies") stack.push(key);
       }
     }
@@ -100,6 +100,7 @@ export function parsePnpmLock(text, pkgJson = {}) {
       dev: !prod.has(key),
       license: undefined,
       integrity: meta?.resolution?.integrity,
+      installs: direct.get(key) ?? [],
     });
   }
 

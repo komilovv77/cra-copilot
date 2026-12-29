@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parsePnpmLock } from "../src/pnpm.js";
 import { mergeComponents, parseLockfile, toCycloneDX } from "../src/sbom.js";
+import { findVersionUsages } from "../src/reach.js";
 import { renderReport } from "../src/report.js";
 
 const V9 = `
@@ -170,4 +171,26 @@ test("v6 SSH git keys take their name from the entry; a disagreeing name is unsc
 
 test("npm: an invalid version is unscanned", () => {
   assert.equal(parseLockfile({ packages: { "node_modules/x": { version: "latest" } } }).unscanned.length, 1);
+});
+
+test("pnpm imports resolve to the version of the nearest importer", () => {
+  const { components } = parsePnpmLock(`
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      lodash: { specifier: 4.18.1, version: 4.18.1 }
+  packages/a:
+    dependencies:
+      lodash: { specifier: 4.17.4, version: 4.17.4 }
+packages:
+  lodash@4.18.1: {}
+  lodash@4.17.4: {}
+  lodash@3.0.0: {}
+`);
+  const src = ["src/x.js", "packages/a/y.js"].map((path) => ({ path, text: 'require("lodash")' }));
+  const at = (version) => findVersionUsages(src, { package: "lodash", version }, mergeComponents(components)).map((u) => u.file);
+  assert.deepEqual(at("4.18.1"), ["src/x.js"]);
+  assert.deepEqual(at("4.17.4"), ["packages/a/y.js"]);
+  assert.deepEqual(at("3.0.0"), []);
 });

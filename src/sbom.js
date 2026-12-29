@@ -29,8 +29,13 @@ export function parseLockfile(lock) {
     }
     const purl = toPurl(name, pkg.version);
     const direct = path === `node_modules/${name}` && directNames.has(name);
+    // Where the project's own code can import this copy, and under which name (an alias differs from
+    // the package name). A copy nested in another package is out of reach.
+    const root = path.slice(0, Math.max(at - 1, 0));
+    const installs = at >= 0 && !root.includes("node_modules/") ? [{ as: path.slice(at + "node_modules/".length), root }] : [];
     const existing = byPurl.get(purl);
     if (existing) {
+      existing.installs.push(...installs);
       existing.direct ||= direct;
       existing.dev &&= Boolean(pkg.dev);
       continue;
@@ -43,6 +48,7 @@ export function parseLockfile(lock) {
       dev: Boolean(pkg.dev),
       license: pkg.license,
       integrity: pkg.integrity,
+      installs,
     });
   }
   return {
@@ -65,6 +71,7 @@ export function mergeComponents(components) {
     seen.dev &&= c.dev;
     seen.license ??= c.license;
     seen.integrity ??= c.integrity;
+    seen.installs = [...(seen.installs ?? []), ...(c.installs ?? [])];
   }
   return [...byPurl.values()].sort((a, b) => a.purl.localeCompare(b.purl));
 }

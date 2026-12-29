@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseLockfile, toCycloneDX } from "../src/sbom.js";
 import { scanComponents, markKev, shouldFail } from "../src/osv.js";
-import { findUsages, excerpts, staticVerdict } from "../src/reach.js";
+import { findUsages, findVersionUsages, excerpts, staticVerdict } from "../src/reach.js";
 import { aiTriage } from "../src/triage.js";
 import { renderReport } from "../src/report.js";
 
@@ -85,6 +85,31 @@ test("findUsages matches imports, requires, and subpaths but not look-alike pack
     ["src/a.js:1", "src/b.ts:1"],
   );
   assert.match(excerpts(files, usages)[0].text, /_.template/);
+});
+
+test("findVersionUsages counts an import only for the version it resolves to", () => {
+  const { components } = parseLockfile({
+    packages: {
+      "": {},
+      "node_modules/lodash": { version: "4.18.1" },
+      "node_modules/x/node_modules/lodash": { version: "4.17.4" },
+      "packages/a/node_modules/lodash": { version: "3.0.0" },
+      "node_modules/old": { name: "lodash", version: "2.0.0" },
+      "node_modules/y/node_modules/deep": { version: "1.0.0" },
+    },
+  });
+  const src = [
+    { path: "src/a.js", text: 'import "lodash";' },
+    { path: "packages/a/b.js", text: 'import "lodash";' },
+    { path: "packages/ab/c.js", text: 'import "lodash";' },
+    { path: "src/d.js", text: 'import "old";\nimport "deep";' },
+  ];
+  const at = (name, version) => findVersionUsages(src, { package: name, version }, components).map((u) => u.file);
+  assert.deepEqual(at("lodash", "4.18.1"), ["src/a.js", "packages/ab/c.js"]);
+  assert.deepEqual(at("lodash", "4.17.4"), []); // only another package can load it
+  assert.deepEqual(at("lodash", "3.0.0"), ["packages/a/b.js"]); // the workspace's own copy
+  assert.deepEqual(at("lodash", "2.0.0"), ["src/d.js"]); // through its alias
+  assert.deepEqual(at("deep", "1.0.0"), ["src/d.js"]); // unknown copy: stay on the safe side
 });
 
 test("staticVerdict separates imported, unused direct, and transitive", () => {

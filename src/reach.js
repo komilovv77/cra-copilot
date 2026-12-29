@@ -36,6 +36,22 @@ export function findUsages(files, pkg) {
   return usages;
 }
 
+// Usages of the exact version in the finding: each import resolves to the copy installed in the
+// nearest folder. When the lockfile doesn't say which copy that is, the import counts.
+export function findVersionUsages(files, finding, components) {
+  const self = components.find((c) => c.name === finding.package && c.version === finding.version);
+  const names = new Set([finding.package, ...(self?.installs ?? []).map((i) => i.as)]);
+  return [...names].flatMap((name) => {
+    const copies = components.flatMap((c) => (c.installs ?? []).filter((i) => i.as === name).map((i) => ({ c, root: i.root })));
+    return findUsages(files, name).filter(({ file }) => {
+      const visible = copies.filter(({ root }) => !root || file.startsWith(`${root}/`));
+      if (!visible.length) return name === finding.package;
+      const nearest = Math.max(...visible.map(({ root }) => root.length));
+      return visible.some(({ c, root }) => c === self && root.length === nearest);
+    });
+  });
+}
+
 // Code excerpts around each usage, for the AI reviewer.
 export function excerpts(files, usages, radius = 30) {
   const byFile = new Map();

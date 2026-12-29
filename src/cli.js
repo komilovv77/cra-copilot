@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { mergeComponents, parseLockfile, toCycloneDX } from "./sbom.js";
 import { parsePnpmLock } from "./pnpm.js";
 import { scanComponents, loadKev, markKev, shouldFail, SEVERITY_RANK } from "./osv.js";
-import { listSourceFiles, findUsages, excerpts, staticVerdict } from "./reach.js";
+import { listSourceFiles, findVersionUsages, excerpts, staticVerdict } from "./reach.js";
 import { aiTriage, DEFAULT_MODEL } from "./triage.js";
 import { renderReport } from "./report.js";
 import { getBuildInfo } from "./build.js";
@@ -76,6 +76,8 @@ async function main() {
     components: mergeComponents(parsed.flatMap((p) => p.components)),
     unscanned: parsed.flatMap((p) => p.unscanned),
   };
+  // Nor can we tell which lockfile's version an import gets, so then every version counts as imported.
+  if (parsed.length > 1) for (const c of inventory.components) c.installs = [];
   for (const u of inventory.unscanned) console.warn(`  warning: not scanned, no version in lockfile: ${JSON.stringify(u.key)}${u.local ? " (local folder)" : ""}`);
   const build = getBuildInfo(dir);
   console.log(`  SBOM: ${inventory.components.length} components`);
@@ -88,7 +90,7 @@ async function main() {
   const files = listSourceFiles(dir);
   let aiCalls = 0;
   for (const f of findings) {
-    f.usages = findUsages(files, f.package);
+    f.usages = findVersionUsages(files, f, inventory.components);
     Object.assign(f, staticVerdict(f, f.usages));
     if (useAi && f.verdict === "imported" && aiCalls < aiMax) {
       aiCalls++;

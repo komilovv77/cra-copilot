@@ -67,7 +67,7 @@ jobs:
 
 ## How reachability triage works
 
-1. **Static pass**: every first-party source file (`.js`, `.ts`, `.jsx`, `.tsx`, `.vue`, `.svelte`, ...) is searched for `import`/`require` of the vulnerable package. Each finding is labelled `imported`, `not imported` (declared but unused), or `transitive`.
+1. **Static pass**: every first-party source file (`.js`, `.ts`, `.jsx`, `.tsx`, `.vue`, `.svelte`, ...) is searched for `import`/`require` of the vulnerable package. When several versions are installed, the lockfile decides which one an import gets. Each finding is labelled `imported`, `not imported` (declared but unused), or `transitive`.
 2. **AI pass** (optional): for `imported` findings, Claude gets the full advisory plus ±30 lines around each import. It returns a strict JSON verdict (`reachable` / `not_reachable` / `uncertain`), a confidence level, and a short reason that names the lines involved. The prompt tells it to answer `uncertain` when in doubt, and to treat the advisory and the code as untrusted data (a prompt-injection guard).
 3. **Gate**: `--fail-on` counts every finding at or above the threshold, plus any actively exploited (KEV) finding. AI verdicts are advisory only and never loosen the gate: the scanned code may come from an untrusted pull request, and a planted comment could try to talk the model into "not reachable". Untrusted text (advisories, code, AI output) is escaped before it goes into the prompt or the Markdown report.
 
