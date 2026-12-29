@@ -1,5 +1,5 @@
 name: CRA Copilot
-description: EU Cyber Resilience Act readiness for npm projects - SBOM, vulnerability scan, KEV check, AI reachability triage, CRA report.
+description: EU Cyber Resilience Act readiness for npm projects, and others through an SBOM - SBOM, vulnerability scan, KEV check, AI reachability triage, CRA report.
 branding:
   icon: shield
   color: blue
