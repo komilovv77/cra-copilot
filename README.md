@@ -88,7 +88,7 @@ AI failures never break the scan: they turn into `uncertain` with a note to revi
 
 ## Limitations
 
-- npm (lockfile v2/v3) and pnpm (lockfile v6/v9). If both lockfiles exist, both are scanned and merged. Yarn lockfiles are not read. Other languages need an SBOM file (`--sbom`), and the scan is only as complete as that file.
+- npm (lockfile v2/v3) and pnpm (lockfile v6/v9). If both lockfiles exist, both are scanned and merged. Yarn lockfiles are not read. Other languages need an SBOM file (`--sbom`), and the scan is only as complete as that file. Go module names are case-sensitive: if the tool lowercased one everywhere in the file, its vulnerabilities are missed.
 - From an SBOM file, OS packages (deb, rpm, apk), GitHub Actions, C/C++ and other types are listed as not scanned, and `--fail-on` then fails. Leave them out when you create the SBOM if they are not part of your product.
 - pnpm lockfiles don't record licenses, so the SBOM has none for pnpm projects. Packages with no version in the lockfile (such as `file:` folders) are listed as not scanned; if one is third-party, `--fail-on` fails.
 - The scan trusts what the lockfile says. It does not download packages to check that a git or tarball dependency really is the version it claims, so review lockfile changes in pull requests.

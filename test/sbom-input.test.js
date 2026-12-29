@@ -28,8 +28,16 @@ test("parsePurl maps every supported type to the OSV ecosystem and name", () => 
     assert.deepEqual([p?.ecosystem, p?.name, p?.version], want, purl);
   }
   assert.equal(parsePurl("pkg:npm/%40a/b@1.0.0").purl, "pkg:npm/%40a/b@1.0.0");
-  for (const bad of ["pkg:deb/debian/curl@7.1", "pkg:constructor/x@1", "pkg:golang/x/y@(devel)", "pkg:composer/a/b@dev-main", "pkg:pypi/x", "pkg:pypi/%zz@1", undefined])
+  for (const bad of ["pkg:deb/debian/curl@7.1", "pkg:constructor/x@1", "pkg:golang/x/y@(devel)", "pkg:composer/a/b@dev-main", "pkg:composer/a/b@7.x-dev", "pkg:composer/a/b@2.x", "pkg:composer/a/b@3abc123def", "pkg:pypi/a@3.2%20x", "pkg:pypi/x", "pkg:pypi/%zz@1", undefined])
     assert.equal(parsePurl(bad), null, String(bad));
+});
+
+test("names OSV matches case-sensitively get the case OSV uses", () => {
+  assert.equal(parsePurl("pkg:composer/GuzzleHttp/Guzzle@7.4.0").name, "guzzlehttp/guzzle");
+  const go = { type: "library", name: "github.com/Masterminds/goutils", purl: "pkg:golang/github.com/masterminds/goutils@v1.1.0" };
+  assert.equal(parseSbom(bom([go])).components[0].name, go.name);
+  assert.equal(parseSbom(bom([{ ...go, group: "github.com/Masterminds", name: "goutils" }])).components[0].name, go.name);
+  assert.equal(parsePurl("pkg:golang/golang.org/x/net@v0.0.0-20210405180319-a5a99cb37ef4").version, "v0.0.0-20210405180319-a5a99cb37ef4");
 });
 
 test("parseSbom reads nested components, skips files, and never drops an unsupported package", () => {
@@ -38,12 +46,13 @@ test("parseSbom reads nested components, skips files, and never drops an unsuppo
     { type: "file", name: "/app/setup.py" },
     { type: "library", name: "curl", purl: "pkg:deb/debian/curl@7.1" },
     { type: "library", name: "mystery" },
+    { type: "file", name: "app.jar", purl: "pkg:maven/a/b@1.0" },
   ]));
-  assert.deepEqual(s.components.map((c) => c.name), ["django", "rack"]);
+  assert.deepEqual(s.components.map((c) => c.name), ["django", "a:b", "rack"]);
   assert.deepEqual(s.unscanned.map((u) => u.key), ["pkg:deb/debian/curl@7.1", "mystery"]);
   const out = toCycloneDX(s, "0");
   assert.equal(out.specVersion, "1.6");
-  assert.deepEqual(out.components.map((c) => c.name), ["django", "rack", "curl", "mystery"]);
+  assert.deepEqual(out.components.map((c) => c.name), ["django", "app.jar", "rack", "curl", "mystery"]);
 });
 
 test("parseSbom refuses files that would give a false clean report", () => {

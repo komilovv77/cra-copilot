@@ -12,8 +12,11 @@ const ECOSYSTEMS = {
   gem: ["RubyGems", "/"],
 };
 
+// Branches ("7.x-dev", "2.x"), commit hashes and "(devel)" are not versions: OSV would guess.
+const isVersion = (v) => /^v?\d[\w.+!~:-]*$/.test(v) && !/(^|\.)x\b|-dev$/i.test(v) && !/^(?=.*[a-f])[0-9a-f]{7,40}$/i.test(v);
+
 // "pkg:maven/org.x/y@1.0?type=jar" -> { ecosystem, name, version, purl }, or null when OSV can't check it.
-export function parsePurl(purl) {
+export function parsePurl(purl, names = []) {
   const m = /^pkg:\/*([^/]+)\/([^?#]+)/i.exec(purl ?? "");
   if (!m) return null;
   const type = m[1].toLowerCase();
@@ -27,9 +30,12 @@ export function parsePurl(purl) {
   } catch {
     return null;
   }
-  // "(devel)", "UNKNOWN" and branch names are not versions: OSV would answer "no vulnerabilities".
-  if (!(type === "npm" ? SEMVER : /^v?\d/).test(version)) return null;
-  const name = parts.join(separator);
+  if (!(type === "npm" ? SEMVER.test(version) : isVersion(version))) return null;
+  let name = parts.join(separator);
+  // OSV matches these two case-sensitively. Packagist names are lowercase there; Go keeps the real
+  // case, which some tools lowercase in the purl but keep in the component name.
+  if (type === "composer") name = name.toLowerCase();
+  if (type === "golang") name = names.find((n) => n.toLowerCase() === name.toLowerCase()) ?? name;
   return { ecosystem, name, version, purl: type === "npm" ? toPurl(name, version) : `pkg:${type}/${m[2]}` };
 }
 
@@ -50,8 +56,8 @@ export function parseSbom(text) {
   for (const entry of queue) {
     const { components: nested = [], ...raw } = entry;
     queue.push(...nested);
-    if (raw.type === "file") continue; // a file on disk, not a package
-    const id = parsePurl(raw.purl);
+    if (raw.type === "file" && !raw.purl) continue; // a file on disk, not a package
+    const id = parsePurl(raw.purl, [String(raw.name), `${raw.group}/${raw.name}`]);
     if (id) components.push({ ...id, installs: [], raw });
     else unscanned.push({ name: String(raw.name ?? "unnamed"), key: String(raw.purl ?? raw.name ?? "unnamed"), local: false, raw });
   }
