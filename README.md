@@ -28,11 +28,24 @@ Output goes to `cra-report/`:
 
 Each report and SBOM is stamped with the **git commit and tag** it was made from (`Build scanned` in the report, `git:commit` and `git:tag` properties in the SBOM). Months later you can show what was known about that exact release. Run the scan on a tag checkout, and keep the files with the release: `actions/upload-artifact` keeps them for at most 90 days, so for the long term, attach `cra-report/` to the GitHub Release or archive it yourself.
 
+### Python, Java, PHP, Go, Rust, .NET and Ruby
+
+For these, first make a CycloneDX JSON SBOM with a free tool such as [Syft](https://github.com/anchore/syft), then pass it in. No lockfile is needed:
+
+```bash
+syft dir:./my-project -o cyclonedx-json=sbom.json
+npx github:komilovv77/cra-copilot ./my-project --sbom sbom.json
+```
+
+You get the vulnerability scan, the exploited check and the report. Import analysis and AI triage cover JavaScript only, so findings in other languages are marked `not analyzed` and need a check by hand. If the folder also has an npm or pnpm lockfile, both are scanned.
+
 To turn on AI triage, set `ANTHROPIC_API_KEY` (or sign in with `ant auth login` and pass `--ai`).
 
 ### Options
 
 ```
+--sbom <file>      Also scan a CycloneDX JSON SBOM (from Syft, cdxgen, ...): Python, Java,
+                   PHP, Go, Rust, .NET, Ruby and npm. Needs no lockfile.
 --out <dir>        Output directory (default: cra-report)
 --fail-on <level>  Exit 1 if any finding is at this severity or above, or is
                    actively exploited (KEV):
@@ -69,13 +82,14 @@ jobs:
 
 1. **Static pass**: every first-party source file (`.js`, `.ts`, `.jsx`, `.tsx`, `.vue`, `.svelte`, ...) is searched for `import`/`require` of the vulnerable package. When several versions are installed, the lockfile decides which one an import gets. Each finding is labelled `imported`, `not imported` (declared but unused), or `transitive`.
 2. **AI pass** (optional): for `imported` findings, Claude gets the full advisory plus ±30 lines around each import. It returns a strict JSON verdict (`reachable` / `not_reachable` / `uncertain`), a confidence level, and a short reason that names the lines involved. The prompt tells it to answer `uncertain` when in doubt, and to treat the advisory and the code as untrusted data (a prompt-injection guard).
-3. **Gate**: `--fail-on` counts every finding at or above the threshold, plus any actively exploited (KEV) finding. AI verdicts are advisory only and never loosen the gate: the scanned code may come from an untrusted pull request, and a planted comment could try to talk the model into "not reachable". Untrusted text (advisories, code, AI output) is escaped before it goes into the prompt or the Markdown report.
+3. **Gate**: `--fail-on` counts every finding at or above the threshold, plus any actively exploited (KEV) finding and any finding without a severity rating (it may be critical). AI verdicts are advisory only and never loosen the gate: the scanned code may come from an untrusted pull request, and a planted comment could try to talk the model into "not reachable". Untrusted text (advisories, code, AI output) is escaped before it goes into the prompt or the Markdown report.
 
 AI failures never break the scan: they turn into `uncertain` with a note to review manually.
 
 ## Limitations
 
-- npm (lockfile v2/v3) and pnpm (lockfile v6/v9). If both lockfiles exist, both are scanned and merged. Yarn and other ecosystems are not supported yet.
+- npm (lockfile v2/v3) and pnpm (lockfile v6/v9). If both lockfiles exist, both are scanned and merged. Yarn lockfiles are not read. Other languages need an SBOM file (`--sbom`), and the scan is only as complete as that file.
+- From an SBOM file, OS packages (deb, rpm, apk), GitHub Actions, C/C++ and other types are listed as not scanned, and `--fail-on` then fails. Leave them out when you create the SBOM if they are not part of your product.
 - pnpm lockfiles don't record licenses, so the SBOM has none for pnpm projects. Packages with no version in the lockfile (such as `file:` folders) are listed as not scanned; if one is third-party, `--fail-on` fails.
 - The scan trusts what the lockfile says. It does not download packages to check that a git or tarball dependency really is the version it claims, so review lockfile changes in pull requests.
 - Reachability is a triage aid, not proof. Dynamic imports with computed names, and use through a transitive parent, are not traced.

@@ -88,10 +88,10 @@ function toHash(integrity) {
   return { alg, content: Buffer.from(m[2], "base64").toString("hex") };
 }
 
-export function toCycloneDX({ project, components, unscanned = [] }, toolVersion, build = null) {
+export function toCycloneDX({ project, components, unscanned = [], specVersion = "1.5" }, toolVersion, build = null) {
   return {
     bomFormat: "CycloneDX",
-    specVersion: "1.5",
+    specVersion,
     serialNumber: `urn:uuid:${randomUUID()}`,
     version: 1,
     metadata: {
@@ -112,6 +112,7 @@ export function toCycloneDX({ project, components, unscanned = [] }, toolVersion
       },
     },
     components: [...components.map((c) => {
+      if (c.raw) return c.raw; // came from another tool's SBOM
       const hash = toHash(c.integrity);
       return {
         type: "library",
@@ -123,6 +124,6 @@ export function toCycloneDX({ project, components, unscanned = [] }, toolVersion
         ...(c.license && { licenses: [{ license: { name: String(c.license) } }] }),
         ...(hash && { hashes: [hash] }),
       };
-    }), ...unscanned.map((u) => ({ type: "library", "bom-ref": u.key, name: u.name }))],
+    }), ...unscanned.map((u) => u.raw ?? ({ type: "library", "bom-ref": u.key, name: u.name }))],
   };
 }

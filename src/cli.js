@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { mergeComponents, parseLockfile, toCycloneDX } from "./sbom.js";
 import { parsePnpmLock } from "./pnpm.js";
+import { parseSbom } from "./sbom-input.js";
 import { scanComponents, loadKev, markKev, shouldFail, SEVERITY_RANK } from "./osv.js";
 import { listSourceFiles, findVersionUsages, excerpts, staticVerdict } from "./reach.js";
 import { aiTriage, DEFAULT_MODEL } from "./triage.js";
@@ -12,11 +13,13 @@ import { getBuildInfo } from "./build.js";
 
 const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
-const HELP = `cra-copilot ${VERSION}: EU Cyber Resilience Act readiness for npm projects
+const HELP = `cra-copilot ${VERSION}: EU Cyber Resilience Act readiness for npm projects, and others through an SBOM
 
 Usage: cra-copilot [dir] [options]
 
 Options:
+  --sbom <file>      Also scan a CycloneDX JSON SBOM (from Syft, cdxgen, ...): Python, Java,
+                     PHP, Go, Rust, .NET, Ruby and npm. Needs no lockfile.
   --out <dir>        Output directory (default: cra-report)
   --fail-on <level>  Exit 1 if any finding is at this severity or above, or is
                      actively exploited (KEV):
@@ -38,6 +41,7 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      sbom: { type: "string" },
       out: { type: "string", default: "cra-report" },
       "fail-on": { type: "string", default: "none" },
       ai: { type: "boolean" },
@@ -61,7 +65,10 @@ async function main() {
   const dir = resolve(positionals[0] ?? ".");
   const npmLock = join(dir, "package-lock.json");
   const pnpmLock = join(dir, "pnpm-lock.yaml");
-  if (!existsSync(npmLock) && !existsSync(pnpmLock)) throw new Error(`no package-lock.json or pnpm-lock.yaml in ${dir}`);
+  if (!existsSync(dir)) throw new Error(`no such folder: ${dir}`);
+  if (!values.sbom && !existsSync(npmLock) && !existsSync(pnpmLock)) {
+    throw new Error(`no package-lock.json or pnpm-lock.yaml in ${dir}. For other languages, make an SBOM first and pass --sbom <file>`);
+  }
 
   console.log(`cra-copilot ${VERSION}: scanning ${dir}`);
   // With both lockfiles we can't tell which one gets installed, so scan the union: a clean but
@@ -71,14 +78,22 @@ async function main() {
     ...(existsSync(pnpmLock) ? [parsePnpmLock(readFileSync(pnpmLock, "utf8"), readPackageJson(dir))] : []),
   ];
   if (parsed.length > 1) console.warn("  warning: both package-lock.json and pnpm-lock.yaml found; scanning both");
+  const lockfiles = parsed.length;
+  const sbom = values.sbom && parseSbom(readFileSync(resolve(values.sbom), "utf8"));
+  if (sbom) {
+    // The lockfile knows more about a package (direct, dev, where it is installed), so its entry wins.
+    const known = new Set(parsed.flatMap((p) => p.components.map((c) => c.purl)));
+    parsed.push({ ...sbom, components: sbom.components.filter((c) => !known.has(c.purl)) });
+  }
   const inventory = {
     project: parsed[0].project,
     components: mergeComponents(parsed.flatMap((p) => p.components)),
     unscanned: parsed.flatMap((p) => p.unscanned),
+    specVersion: sbom?.specVersion > "1.5" ? sbom.specVersion : "1.5",
   };
   // Nor can we tell which lockfile's version an import gets, so then every version counts as imported.
-  if (parsed.length > 1) for (const c of inventory.components) c.installs = [];
-  for (const u of inventory.unscanned) console.warn(`  warning: not scanned, no version in lockfile: ${JSON.stringify(u.key)}${u.local ? " (local folder)" : ""}`);
+  if (lockfiles > 1) for (const c of inventory.components) c.installs = [];
+  for (const u of inventory.unscanned) console.warn(`  warning: not scanned, no usable version or unsupported type: ${JSON.stringify(u.key)}${u.local ? " (local folder)" : ""}`);
   const build = getBuildInfo(dir);
   console.log(`  SBOM: ${inventory.components.length} components`);
   if (build) console.log(`  Build: ${[build.tag && `tag ${build.tag}`, build.commit && `commit ${build.commit.slice(0, 12)}`].filter(Boolean).join(", ")}`);
@@ -90,7 +105,7 @@ async function main() {
   const files = listSourceFiles(dir);
   let aiCalls = 0;
   for (const f of findings) {
-    f.usages = findVersionUsages(files, f, inventory.components);
+    f.usages = f.ecosystem === "npm" ? findVersionUsages(files, f, inventory.components.filter((c) => (c.ecosystem ?? "npm") === "npm")) : [];
     Object.assign(f, staticVerdict(f, f.usages));
     if (useAi && f.verdict === "imported" && aiCalls < aiMax) {
       aiCalls++;

@@ -6,8 +6,11 @@ branding:
 
 inputs:
   path:
-    description: Project directory containing package-lock.json
+    description: Project directory containing package-lock.json or pnpm-lock.yaml
     default: "."
+  sbom:
+    description: CycloneDX JSON SBOM to scan as well (Python, Java, PHP, Go, Rust, .NET, Ruby). Needs no lockfile.
+    required: false
   out:
     description: Output directory for sbom.cdx.json, findings.json and cra-report.md
     default: cra-report
@@ -37,6 +40,7 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         CRA_PATH: ${{ inputs.path }}
+        CRA_SBOM: ${{ inputs.sbom }}
         CRA_OUT: ${{ inputs.out }}
         CRA_FAIL_ON: ${{ inputs.fail-on }}
         CRA_AI: ${{ inputs.ai }}
@@ -45,4 +49,4 @@ runs:
       run: |
         ai_flag=--no-ai
         if [ "$CRA_AI" = "true" ] && [ -n "$ANTHROPIC_API_KEY" ]; then ai_flag=--ai; fi
-        node "$ACTION_PATH/src/cli.js" "$CRA_PATH" --out "$CRA_OUT" --fail-on "$CRA_FAIL_ON" --model "$CRA_MODEL" "$ai_flag"
+        node "$ACTION_PATH/src/cli.js" "$CRA_PATH" ${CRA_SBOM:+"--sbom=$CRA_SBOM"} --out "$CRA_OUT" --fail-on "$CRA_FAIL_ON" --model "$CRA_MODEL" "$ai_flag"

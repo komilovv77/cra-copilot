@@ -29,7 +29,7 @@ export async function scanComponents(components, fetchImpl = fetch) {
   const hits = []; // [component, vulnId]
   for (let i = 0; i < components.length; i += 1000) {
     const chunk = components.slice(i, i + 1000);
-    const body = { queries: chunk.map((c) => ({ package: { name: c.name, ecosystem: "npm" }, version: c.version })) };
+    const body = { queries: chunk.map((c) => ({ package: { name: c.name, ecosystem: c.ecosystem ?? "npm" }, version: c.version })) };
     const data = await getJson(fetchImpl, `${OSV}/querybatch`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -47,16 +47,45 @@ export async function scanComponents(components, fetchImpl = fetch) {
     );
   }
 
-  return hits.map(([c, id]) => toFinding(c, details.get(id)));
+  const byComponent = new Map();
+  for (const [c, id] of hits) byComponent.set(c, [...(byComponent.get(c) ?? []), toFinding(c, details.get(id))]);
+  return [...byComponent.values()].flatMap(mergeAliases);
 }
 
+// OSV lists one vulnerability once per database (GHSA, PYSEC, GO, RUSTSEC). Folds the others into the
+// GHSA entry, which carries the severity. Two GHSA entries are always two findings.
+function mergeAliases(findings) {
+  const isGhsa = (f) => f.id.startsWith("GHSA-");
+  const out = findings.filter(isGhsa);
+  for (const f of findings.filter((x) => !isGhsa(x))) {
+    const ids = new Set([f.id, ...f.aliases]);
+    const same = out.filter((o) => [o.id, ...o.aliases].some((id) => ids.has(id)));
+    if (!same.length) out.push(f);
+    for (const o of same) {
+      o.aliases = [...new Set([...o.aliases, ...ids])].filter((id) => id !== o.id);
+      o.fixed = [...new Set([...o.fixed, ...f.fixed])];
+      if (SEVERITY_RANK[f.severity] > SEVERITY_RANK[o.severity]) o.severity = f.severity;
+    }
+  }
+  return out;
+}
+
+// PyPI, NuGet and Packagist names ignore case; PyPI also treats "-", "_" and "." alike.
+const normalName = (ecosystem, name = "") => {
+  if (ecosystem === "PyPI") return name.toLowerCase().replace(/[-_.]+/g, "-");
+  return ["NuGet", "Packagist"].includes(ecosystem) ? name.toLowerCase() : name;
+};
+
 function toFinding(component, vuln) {
-  const raw = String(vuln.database_specific?.severity ?? "UNKNOWN").toUpperCase();
+  const ecosystem = component.ecosystem ?? "npm";
+  const name = normalName(ecosystem, component.name);
+  // MAL- entries are malicious packages and carry no severity.
+  const raw = String(vuln.database_specific?.severity ?? (vuln.id.startsWith("MAL-") ? "CRITICAL" : "UNKNOWN")).toUpperCase();
   const severity = raw === "MEDIUM" ? "MODERATE" : raw in SEVERITY_RANK ? raw : "UNKNOWN";
   const fixed = [
     ...new Set(
       (vuln.affected ?? [])
-        .filter((a) => a.package?.ecosystem === "npm" && a.package?.name === component.name)
+        .filter((a) => a.package?.ecosystem === ecosystem && normalName(ecosystem, a.package.name) === name)
         .flatMap((a) => a.ranges ?? [])
         .flatMap((r) => r.events ?? [])
         .map((e) => e.fixed)
@@ -68,6 +97,7 @@ function toFinding(component, vuln) {
     aliases: vuln.aliases ?? [],
     summary: vuln.summary ?? "",
     details: vuln.details ?? "",
+    ecosystem,
     package: component.name,
     version: component.version,
     direct: component.direct,
@@ -90,13 +120,14 @@ export async function loadKev(fetchImpl = fetch) {
   }
 }
 
-// CI gate: fail on any KEV hit or any finding at/above the threshold.
+// CI gate: fail on any KEV hit or any finding at/above the threshold. A finding without a severity
+// (common for Go) fails too: it may be critical.
 // AI verdicts are advisory only: scanned code may come from an untrusted PR and could
 // prompt-inject a "not_reachable" answer, so they must never loosen the gate.
 export function shouldFail(findings, failOn) {
   if (failOn === "none") return false;
   const min = SEVERITY_RANK[failOn.toUpperCase()];
-  return findings.some((f) => f.kev || SEVERITY_RANK[f.severity] >= min);
+  return findings.some((f) => f.kev || f.severity === "UNKNOWN" || SEVERITY_RANK[f.severity] >= min);
 }
 
 export function markKev(findings, kev) {

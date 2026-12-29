@@ -21,15 +21,18 @@ const VERDICT_LABEL = {
   transitive: "⚪ transitive",
   not_imported: "🟢 not imported",
   not_reachable: "🟢 not reachable",
+  not_analyzed: "⚪ not analyzed",
 };
 
-export function renderReport({ project, components, findings, kevChecked, hasSecurityPolicy, aiUsed, toolVersion, build = null, unscanned = [] }) {
+export function renderReport({ project, components, findings, kevChecked, hasSecurityPolicy, aiUsed, toolVersion, build = null, unscanned = [], specVersion = "1.5" }) {
   const sorted = [...findings].sort(
     (a, b) => Number(b.kev) - Number(a.kev) || SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.package.localeCompare(b.package),
   );
   const count = (pred) => findings.filter(pred).length;
   const kev = sorted.filter((f) => f.kev);
   const direct = components.filter((c) => c.direct).length;
+  const unknown = components.filter((c) => c.direct === undefined).length; // SBOM files don't say
+  const notJs = count((f) => f.verdict === "not_analyzed");
 
   const lines = [
     `# CRA vulnerability report: ${cell(project.name)}@${cell(project.version)}`,
@@ -41,12 +44,12 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
     "| Metric | Value |",
     "|---|---|",
     `| Build scanned | ${buildLabel(build)} |`,
-    `| Components in SBOM | ${components.length} (${direct} direct, ${components.length - direct} transitive) |`,
-    ...(unscanned.length ? [`| Not scanned (no version in lockfile) | ${unscanned.map((u) => code(u.key) + (u.local ? " (local folder)" : "")).join(", ")} |`] : []),
+    `| Components in SBOM | ${components.length} (${direct} direct, ${components.length - direct - unknown} transitive${unknown ? `, ${unknown} from the SBOM file` : ""}) |`,
+    ...(unscanned.length ? [`| Not scanned (no usable version, or unsupported type) | ${unscanned.map((u) => code(u.key) + (u.local ? " (local folder)" : "")).join(", ")} |`] : []),
     `| Known vulnerabilities | ${findings.length} |`,
-    `| Critical / High / Moderate / Low | ${["CRITICAL", "HIGH", "MODERATE", "LOW"].map((s) => count((f) => f.severity === s)).join(" / ")} |`,
+    `| Critical / High / Moderate / Low / Not rated | ${["CRITICAL", "HIGH", "MODERATE", "LOW", "UNKNOWN"].map((s) => count((f) => f.severity === s)).join(" / ")} |`,
     `| Actively exploited (CISA KEV) | ${kevChecked ? kev.length : "not checked"} |`,
-    `| Reachable or imported in your code | ${count((f) => ["reachable", "imported"].includes(f.verdict))} |`,
+    `| Reachable or imported in your code | ${count((f) => ["reachable", "imported"].includes(f.verdict))}${notJs ? ` (${notJs} not analyzed: import analysis covers JavaScript only)` : ""} |`,
     `| AI reachability triage | ${aiUsed ? "on" : "off (static import analysis only)"} |`,
     "",
   ];
@@ -57,7 +60,7 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
       "",
       "These are listed in the CISA Known Exploited Vulnerabilities catalogue. From 11 September 2026, manufacturers must notify actively exploited vulnerabilities in their products through the ENISA single reporting platform: an early warning within **24 hours** of becoming aware, a notification within **72 hours**, and a final report within **14 days** after a fix is available.",
       "",
-      ...kev.map((f) => `- **${cell(f.id)}** (${cell(f.aliases.join(", "))}) in ${code(`${f.package}@${f.version}`)}: ${cell(f.summary)}. Fixed in: ${cell(f.fixed.join(", ") || "no fix listed")}.`),
+      ...kev.map((f) => `- **${cell(f.id)}** (${cell(f.aliases.filter((a) => a.startsWith("CVE-")).join(", "))}) in ${code(`${f.package}@${f.version}`)}: ${cell(f.summary)}. Fixed in: ${cell(f.fixed.join(", ") || "no fix listed")}.`),
       "",
     );
   }
@@ -71,7 +74,7 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
       "|---|---|---|---|---|---|---|",
       ...sorted.map(
         (f) =>
-          `| ${f.severity} | ${code(`${f.package}@${f.version}`)} | [${cell(f.id)}](${f.url}) ${cell(f.summary)} | ${cell(f.fixed.join(", ") || "none")} | ${f.direct ? "direct" : "transitive"}${f.dev ? " (dev)" : ""} | ${VERDICT_LABEL[f.verdict]} | ${f.kev ? "**yes**" : ""} |`,
+          `| ${f.severity} | ${code(`${f.package}@${f.version}`)} | [${cell(f.id)}](${f.url}) ${cell(f.summary)} | ${cell(f.fixed.join(", ") || "none")} | ${f.direct === undefined ? "unknown" : f.direct ? "direct" : "transitive"}${f.dev ? " (dev)" : ""} | ${VERDICT_LABEL[f.verdict]} | ${f.kev ? "**yes**" : ""} |`,
       ),
       "",
     );
@@ -93,12 +96,12 @@ export function renderReport({ project, components, findings, kevChecked, hasSec
     }
   }
 
-  const noOpenHighs = !findings.some((f) => SEVERITY_RANK[f.severity] >= 3 && f.verdict !== "not_reachable");
+  const noOpenHighs = !findings.some((f) => (SEVERITY_RANK[f.severity] >= 3 || f.severity === "UNKNOWN") && f.verdict !== "not_reachable");
   const box = (ok) => (ok ? "[x]" : "[ ]");
   lines.push(
     "## CRA Annex I Part II checklist",
     "",
-    `- ${box(true)} (1) Components identified and documented in a machine-readable SBOM (\`sbom.cdx.json\`, CycloneDX 1.5)`,
+    `- ${box(true)} (1) Components identified and documented in a machine-readable SBOM (\`sbom.cdx.json\`, CycloneDX ${specVersion})`,
     `- ${box(noOpenHighs)} (2) No unresolved high or critical vulnerabilities that may be reachable`,
     `- ${box(true)} (3) Security testing performed (this automated scan; add your own tests and reviews)`,
     `- ${box(hasSecurityPolicy)} (5) Coordinated vulnerability disclosure policy published (\`SECURITY.md\`)`,

@@ -74,7 +74,9 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 // Static first pass: is the vulnerable package even imported by first-party code?
 export function staticVerdict(finding, usages) {
+  if ((finding.ecosystem ?? "npm") !== "npm") return { verdict: "not_analyzed", reason: "Import analysis covers JavaScript only; check the code by hand." };
   if (usages.length) return { verdict: "imported", reason: `Imported in ${new Set(usages.map((u) => u.file)).size} file(s).` };
   if (finding.direct) return { verdict: "not_imported", reason: "Declared as a direct dependency but never imported in scanned source." };
+  if (finding.direct === undefined) return { verdict: "transitive", reason: "Not imported in scanned source; another package may use it." };
   return { verdict: "transitive", reason: "Transitive dependency: only reachable through another package." };
 }
