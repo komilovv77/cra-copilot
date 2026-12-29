@@ -144,6 +144,7 @@ td code { font-size: 13.5px; }
 
 /* Usage */
 .usage { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.usage .wide { grid-column: 1 / -1; }
 .usage h3 { margin-bottom: 4px; }
 .usage > div > p { margin: 0 0 14px; color: var(--ink-soft); font-size: 15px; }
 .code { position: relative; background: var(--term); color: var(--term-text); border-radius: 10px; }
